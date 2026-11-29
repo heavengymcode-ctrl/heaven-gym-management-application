@@ -42,6 +42,7 @@ import AdminDashboard from '@/pages/admin/AdminDashboard';
 import AdminUsers from '@/pages/admin/AdminUsers';
 import AdminAdmissions from '@/pages/admin/AdminAdmissions';
 import AdminOfflineAdmissions from '@/pages/admin/AdminOfflineAdmissions';
+import AdminOfflineMembershipRenewals from '@/pages/admin/AdminOfflineMembershipRenewals';
 import AdminMembershipPlans from '@/pages/admin/AdminMembershipPlans';
 import AdminMemberships from '@/pages/admin/AdminMemberships';
 import AdminPayments from '@/pages/admin/AdminPayments';
@@ -118,6 +119,7 @@ export default function App() {
           <Route path="users" element={<AdminUsers />} />
           <Route path="admissions" element={<AdminAdmissions />} />
           <Route path="offline-admissions" element={<AdminOfflineAdmissions />} />
+          <Route path="offline-membership-renewals" element={<AdminOfflineMembershipRenewals />} />
           <Route path="membership-plans" element={<AdminMembershipPlans />} />
           <Route path="memberships" element={<AdminMemberships />} />
           <Route path="payments" element={<AdminPayments />} />
