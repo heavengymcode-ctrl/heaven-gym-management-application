@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Dumbbell, Menu, X, LayoutDashboard, Users, UserPlus, CreditCard, Ruler,
   Package, ShoppingCart, Bell, Settings, LogOut, ClipboardList, UserRound,
-  PanelsTopLeft, ChevronDown, PanelLeftClose, PanelLeftOpen, Sparkles,
+  PanelsTopLeft, ChevronDown, PanelLeftClose, PanelLeftOpen, Sparkles, RefreshCw,
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -19,6 +19,7 @@ const navItems = [
   { to: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/admin/admissions', icon: UserPlus, label: 'Admissions' },
   { to: '/admin/offline-admissions', icon: UserPlus, label: 'Offline Admissions' },
+  { to: '/admin/offline-membership-renewals', icon: RefreshCw, label: 'Offline Membership Renewal' },
   { to: '/admin/users', icon: Users, label: 'Members' },
   { to: '/admin/membership-plans', icon: CreditCard, label: 'Plans' },
   { to: '/admin/memberships', icon: ClipboardList, label: 'Memberships' },
