@@ -1,0 +1,43 @@
+import mongoose from 'mongoose';
+import OfflineAdmission from '../models/offlineAdmission.model.js';
+import GymAdmission from '../models/gymAdmission.model.js';
+import MembershipPlan from '../models/membershipPlan.model.js';
+import {generateMemberId} from '../utils/generators.utils.js';
+import {ApiError} from '../utils/errors.utils.js';
+const phoneOk=v=>/^(?:\+91)?[6-9]\d{9}$/.test(String(v||'').replace(/[\s-]/g,''));
+const escape=v=>String(v).replace(/[.*+?^$\{\}()|[\]\\]/g,'\\$&');
+export async function listOfflineAdmissions({q='',status='all',paymentStatus='all',page=1,limit=10}={}){
+ const p=Math.max(1,Number(page)||1),l=[10,20,50].includes(Number(limit))?Number(limit):10,now=new Date(),filter={};
+ if(status==='expired')filter.$or=[{status:'expired'},{status:'active',end_date:{$lt:now}}];else if(['active','inactive'].includes(status)){filter.status=status;if(status==='active')filter.end_date={$gte:now};}
+ if(['paid','partial','due'].includes(paymentStatus))filter.payment_status=paymentStatus;
+ const term=String(q||'').trim().slice(0,100);if(term){const rx=new RegExp(escape(term),'i'),clause={$or:[{full_name:rx},{phone:rx},{email:rx},{member_id:rx}]};if(filter.$or){filter.$and=[{$or:filter.$or},clause];delete filter.$or;}else filter.$or=clause.$or;}
+ const [rows,total]=await Promise.all([OfflineAdmission.find(filter).sort({createdAt:-1}).skip((p-1)*l).limit(l).lean(),OfflineAdmission.countDocuments(filter)]);
+ return {rows:rows.map(x=>({...x,effective_status:x.status==='active'&&new Date(x.end_date)<now?'expired':x.status})),total,page:p,limit:l,pages:Math.ceil(total/l)};
+}
+export async function getOfflineAdmissionDetails(id){
+ if(!mongoose.isValidObjectId(id))throw new ApiError(400,'Invalid offline admission ID');
+ const row=await OfflineAdmission.findById(id).populate('plan_id','name description price duration_days').populate('created_by','full_name email').lean();
+ if(!row)throw new ApiError(404,'Offline admission not found');
+ return {...row,effective_status:row.status==='active'&&new Date(row.end_date)<new Date()?'expired':row.status};
+}
+export async function createOfflineAdmission(d={},createdBy){
+ const name=String(d.full_name||'').trim(),phone=String(d.phone||'').replace(/[\s-]/g,''),email=String(d.email||'').trim().toLowerCase(),address=String(d.address||'').trim(),ec=String(d.emergency_contact_name||'').trim(),ep=String(d.emergency_contact_phone||'').replace(/[\s-]/g,''),notes=String(d.notes||'').trim();
+ if(name.length<2||name.length>100||!/^[\p{L}][\p{L}\p{N} .'-]*$/u.test(name))throw new ApiError(400,'Enter a valid full name');
+ if(!phoneOk(phone))throw new ApiError(400,'Enter a valid Indian mobile number');
+ if(email&&(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))throw new ApiError(400,'Enter a valid email address');
+ if(address.length>1000)throw new ApiError(400,'Address cannot exceed 1000 characters');
+ if(d.is_18_plus!==true)throw new ApiError(400,'Offline admission is only available for members aged 18 or above');
+ if(Boolean(ec)!==Boolean(ep))throw new ApiError(400,'Provide both emergency contact details or leave both empty');
+ if(ec&&(ec.length<2||ec.length>100||!/^[\p{L}][\p{L}\p{N} .'-]*$/u.test(ec)))throw new ApiError(400,'Emergency contact name is invalid');
+ if(ep&&!phoneOk(ep))throw new ApiError(400,'Emergency contact phone is invalid');
+ if(notes.length>2000)throw new ApiError(400,'Notes cannot exceed 2000 characters');
+ if(!mongoose.isValidObjectId(d.plan_id))throw new ApiError(400,'Select a membership plan');
+ const plan=await MembershipPlan.findOne({_id:d.plan_id,is_active:true});if(!plan)throw new ApiError(404,'Selected plan is not active');
+ const now=new Date();if(plan.is_offer&&((plan.offer_start_date&&new Date(plan.offer_start_date)>now)||(plan.offer_end_date&&new Date(plan.offer_end_date)<now)))throw new ApiError(400,'Selected offer is not currently available');
+ const advance=d.advance_paid===''||d.advance_paid==null?0:Number(d.advance_paid);if(!Number.isFinite(advance)||advance<0||advance>Number(plan.price))throw new ApiError(400,'Advance must be between ₹0 and plan price');
+ const method=d.payment_method||'cash';if(!['cash','other'].includes(method))throw new ApiError(400,'Choose a valid offline payment method');
+ let member_id;for(let i=0;i<10;i++){const candidate=generateMemberId();if(!await OfflineAdmission.exists({member_id:candidate})&&!await GymAdmission.exists({member_id:candidate})){member_id=candidate;break;}}
+ if(!member_id)throw new ApiError(500,'Could not generate unique member ID');
+ const due=Number((Number(plan.price)-advance).toFixed(2)),end=new Date(now);end.setDate(end.getDate()+Number(plan.duration_days));
+ return OfflineAdmission.create({member_id,full_name:name,phone,email,address,is_18_plus:true,emergency_contact_name:ec,emergency_contact_phone:ep,notes,plan_id:plan._id,plan_name_snapshot:plan.name,plan_price_snapshot:Number(plan.price),duration_days:Number(plan.duration_days),advance_paid:advance,amount_due:due,payment_method:advance>0?method:'cash',payment_status:due===0?'paid':advance>0?'partial':'due',admission_date:now,start_date:now,end_date:end,status:'active',created_by:createdBy});
+}

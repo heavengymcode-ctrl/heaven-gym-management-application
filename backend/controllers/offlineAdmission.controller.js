@@ -1,0 +1,4 @@
+import * as service from '../services/offlineAdmission.service.js';
+export const listOfflineAdmissions=async(req,res,next)=>{try{const {q,status,payment_status,page,limit}=req.query;res.json(await service.listOfflineAdmissions({q,status:status||'all',paymentStatus:payment_status||'all',page:Number(page)||1,limit:Number(limit)||10}));}catch(e){next(e);}};
+export const getOfflineAdmissionDetails=async(req,res,next)=>{try{res.json(await service.getOfflineAdmissionDetails(req.params.id));}catch(e){next(e);}};
+export const createOfflineAdmission=async(req,res,next)=>{try{const admission=await service.createOfflineAdmission(req.body,req.user._id);res.status(201).json({admission,message:'Offline admission created successfully'});}catch(e){next(e);}};

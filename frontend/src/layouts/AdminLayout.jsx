@@ -18,6 +18,7 @@ import { fetchUnreadCount } from '@/redux/slices/notificationSlice';
 const navItems = [
   { to: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/admin/admissions', icon: UserPlus, label: 'Admissions' },
+  { to: '/admin/offline-admissions', icon: UserPlus, label: 'Offline Admissions' },
   { to: '/admin/users', icon: Users, label: 'Members' },
   { to: '/admin/membership-plans', icon: CreditCard, label: 'Plans' },
   { to: '/admin/memberships', icon: ClipboardList, label: 'Memberships' },

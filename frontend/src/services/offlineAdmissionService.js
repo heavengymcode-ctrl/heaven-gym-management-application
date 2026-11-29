@@ -1,0 +1,2 @@
+import api from './apiClient';
+export const offlineAdmissionService={list:(params={})=>api.get('/offline-admissions',{params}).then(r=>r.data),getById:id=>api.get(`/offline-admissions/${id}`).then(r=>r.data),create:data=>api.post('/offline-admissions',data).then(r=>r.data)};
