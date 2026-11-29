@@ -172,7 +172,7 @@ export async function collectOfflineMembershipDue(admissionId, membershipId, dat
       total_paid: { $add: [{ $ifNull: ['$total_paid', '$advance_paid'] }, amount] },
       payment_history: { $concatArrays: [{ $ifNull: ['$payment_history', []] }, [{ $literal: record }]] },
       payment_method: method,
-      payment_status: { $cond: [{ $eq: [{ $subtract: ['$amount_due', amount] }, 0] }, 'paid', 'partial'],
+      payment_status: { $cond: [{ $eq: [{ $subtract: ['$amount_due', amount] }, 0] }, 'paid', 'partial'] },
     },
   }], { new: true });
   if (updated) return updated;
