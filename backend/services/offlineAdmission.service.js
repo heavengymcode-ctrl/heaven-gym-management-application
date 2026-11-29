@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import {randomBytes} from 'node:crypto';
 import OfflineAdmission from '../models/offlineAdmission.model.js';
+import OfflineMembership from '../models/offlineMembership.model.js';
 import GymAdmission from '../models/gymAdmission.model.js';
 import MembershipPlan from '../models/membershipPlan.model.js';
 import {generateMemberId} from '../utils/generators.utils.js';
@@ -41,7 +42,10 @@ export async function createOfflineAdmission(d={},createdBy){
  let member_id;for(let i=0;i<10;i++){const candidate=generateMemberId();if(!await OfflineAdmission.exists({member_id:candidate})&&!await GymAdmission.exists({member_id:candidate})){member_id=candidate;break;}}
  if(!member_id)throw new ApiError(500,'Could not generate unique member ID');
  const due=Number((Number(plan.price)-advance).toFixed(2)),end=new Date(now);end.setDate(end.getDate()+Number(plan.duration_days));
- return OfflineAdmission.create({member_id,full_name:name,phone,email,address,is_18_plus:true,emergency_contact_name:ec,emergency_contact_phone:ep,notes,plan_id:plan._id,plan_name_snapshot:plan.name,plan_price_snapshot:Number(plan.price),duration_days:Number(plan.duration_days),advance_paid:advance,total_paid:advance,amount_due:due,payment_method:advance>0?method:'cash',payment_status:due===0?'paid':advance>0?'partial':'due',payment_history:advance>0?[{receipt_no:receiptNo(),type:'admission_advance',amount:advance,method,received_at:now,received_by:createdBy,note:'Advance received during admission'}]:[],admission_date:now,start_date:now,end_date:end,status:'active',created_by:createdBy});
+ const paymentHistory=advance>0?[{receipt_no:receiptNo(),type:'admission_advance',amount:advance,method,received_at:now,received_by:createdBy,note:'Advance received during admission'}]:[];
+ const admission=await OfflineAdmission.create({member_id,full_name:name,phone,email,address,is_18_plus:true,emergency_contact_name:ec,emergency_contact_phone:ep,notes,plan_id:plan._id,plan_name_snapshot:plan.name,plan_price_snapshot:Number(plan.price),duration_days:Number(plan.duration_days),advance_paid:advance,total_paid:advance,amount_due:due,payment_method:advance>0?method:'cash',payment_status:due===0?'paid':advance>0?'partial':'due',payment_history:paymentHistory,admission_date:now,start_date:now,end_date:end,status:'active',created_by:createdBy});
+ await OfflineMembership.create({admission_id:admission._id,member_id,plan_id:plan._id,plan_name_snapshot:plan.name,plan_price_snapshot:Number(plan.price),duration_days:Number(plan.duration_days),membership_type:'initial',start_date:now,end_date:end,advance_paid:advance,total_paid:advance,amount_due:due,payment_status:due===0?'paid':advance>0?'partial':'due',payment_method:advance>0?method:'cash',payment_history:paymentHistory,status:'active',created_by:createdBy});
+ return admission;
 }
 export async function collectOfflineAdmissionPayment(id,d={},receivedBy){
  if(!mongoose.isValidObjectId(id))throw new ApiError(400,'Invalid offline admission ID');
@@ -57,7 +61,16 @@ export async function collectOfflineAdmissionPayment(id,d={},receivedBy){
   payment_method:method,
   payment_status:{$cond:[{$eq:[{$subtract:['$amount_due',amount]},0]},'paid','partial']}
  }}],{new:true});
- if(updated)return updated;
+ if(updated){
+  await OfflineMembership.findOneAndUpdate({admission_id:id,membership_type:'initial',amount_due:{$gte:amount}},[{$set:{
+   amount_due:{$subtract:['$amount_due',amount]},
+   total_paid:{$add:[{$ifNull:['$total_paid','$advance_paid']},amount]},
+   payment_history:{$concatArrays:[{$ifNull:['$payment_history',[]]},[{$literal:record}]]},
+   payment_method:method,
+   payment_status:{$cond:[{$eq:[{$subtract:['$amount_due',amount]},0]},'paid','partial']}
+  }}],{new:true});
+  return updated;
+ }
  const existing=await OfflineAdmission.findById(id).select('_id amount_due');
  if(!existing)throw new ApiError(404,'Offline admission not found');
  throw new ApiError(400,`Payment exceeds outstanding due of ₹${Number(existing.amount_due||0).toFixed(2)}`);
