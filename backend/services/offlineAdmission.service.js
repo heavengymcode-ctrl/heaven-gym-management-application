@@ -6,7 +6,7 @@ import MembershipPlan from '../models/membershipPlan.model.js';
 import {generateMemberId} from '../utils/generators.utils.js';
 import {ApiError} from '../utils/errors.utils.js';
 const phoneOk=v=>/^(?:\+91)?[6-9]\d{9}$/.test(String(v||'').replace(/[\s-]/g,''));
-const escape=v=>String(v).replace(/[.*+?^$\{\}()|[\]\\]/g,'\\const escape=v=>String(v).replace(/[.*+?^$\{\}()|[\]\\]/g,'\\$&');');
+const escape=v=>String(v).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const receiptNo=()=>`HG-OFF-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString('hex').toUpperCase()}`;
 export async function listOfflineAdmissions({q='',status='all',paymentStatus='all',page=1,limit=10}={}){
  const p=Math.max(1,Number(page)||1),l=[10,20,50].includes(Number(limit))?Number(limit):10,now=new Date(),filter={};
