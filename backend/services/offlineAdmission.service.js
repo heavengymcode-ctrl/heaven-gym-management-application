@@ -1,11 +1,13 @@
 import mongoose from 'mongoose';
+import {randomBytes} from 'node:crypto';
 import OfflineAdmission from '../models/offlineAdmission.model.js';
 import GymAdmission from '../models/gymAdmission.model.js';
 import MembershipPlan from '../models/membershipPlan.model.js';
 import {generateMemberId} from '../utils/generators.utils.js';
 import {ApiError} from '../utils/errors.utils.js';
 const phoneOk=v=>/^(?:\+91)?[6-9]\d{9}$/.test(String(v||'').replace(/[\s-]/g,''));
-const escape=v=>String(v).replace(/[.*+?^$\{\}()|[\]\\]/g,'\\$&');
+const escape=v=>String(v).replace(/[.*+?^$\{\}()|[\]\\]/g,'\\const escape=v=>String(v).replace(/[.*+?^$\{\}()|[\]\\]/g,'\\$&');');
+const receiptNo=()=>`HG-OFF-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString('hex').toUpperCase()}`;
 export async function listOfflineAdmissions({q='',status='all',paymentStatus='all',page=1,limit=10}={}){
  const p=Math.max(1,Number(page)||1),l=[10,20,50].includes(Number(limit))?Number(limit):10,now=new Date(),filter={};
  if(status==='expired')filter.$or=[{status:'expired'},{status:'active',end_date:{$lt:now}}];else if(['active','inactive'].includes(status)){filter.status=status;if(status==='active')filter.end_date={$gte:now};}
@@ -39,5 +41,24 @@ export async function createOfflineAdmission(d={},createdBy){
  let member_id;for(let i=0;i<10;i++){const candidate=generateMemberId();if(!await OfflineAdmission.exists({member_id:candidate})&&!await GymAdmission.exists({member_id:candidate})){member_id=candidate;break;}}
  if(!member_id)throw new ApiError(500,'Could not generate unique member ID');
  const due=Number((Number(plan.price)-advance).toFixed(2)),end=new Date(now);end.setDate(end.getDate()+Number(plan.duration_days));
- return OfflineAdmission.create({member_id,full_name:name,phone,email,address,is_18_plus:true,emergency_contact_name:ec,emergency_contact_phone:ep,notes,plan_id:plan._id,plan_name_snapshot:plan.name,plan_price_snapshot:Number(plan.price),duration_days:Number(plan.duration_days),advance_paid:advance,amount_due:due,payment_method:advance>0?method:'cash',payment_status:due===0?'paid':advance>0?'partial':'due',admission_date:now,start_date:now,end_date:end,status:'active',created_by:createdBy});
+ return OfflineAdmission.create({member_id,full_name:name,phone,email,address,is_18_plus:true,emergency_contact_name:ec,emergency_contact_phone:ep,notes,plan_id:plan._id,plan_name_snapshot:plan.name,plan_price_snapshot:Number(plan.price),duration_days:Number(plan.duration_days),advance_paid:advance,total_paid:advance,amount_due:due,payment_method:advance>0?method:'cash',payment_status:due===0?'paid':advance>0?'partial':'due',payment_history:advance>0?[{receipt_no:receiptNo(),type:'admission_advance',amount:advance,method,received_at:now,received_by:createdBy,note:'Advance received during admission'}]:[],admission_date:now,start_date:now,end_date:end,status:'active',created_by:createdBy});
+}
+export async function collectOfflineAdmissionPayment(id,d={},receivedBy){
+ if(!mongoose.isValidObjectId(id))throw new ApiError(400,'Invalid offline admission ID');
+ const amount=Number(d.amount),method=d.payment_method||'cash',note=String(d.note||'').trim();
+ if(!Number.isFinite(amount)||amount<=0||Math.round(amount*100)!==amount*100)throw new ApiError(400,'Enter a valid payment amount with up to 2 decimal places');
+ if(!['cash','upi','card','bank_transfer','other'].includes(method))throw new ApiError(400,'Choose a valid payment method');
+ if(note.length>500)throw new ApiError(400,'Payment note cannot exceed 500 characters');
+ const receipt=receiptNo(),receivedAt=new Date(),record={receipt_no:receipt,type:'due_payment',amount,method,received_at:receivedAt,received_by:receivedBy,note};
+ const updated=await OfflineAdmission.findOneAndUpdate({_id:id,amount_due:{$gte:amount}},[{$set:{
+  amount_due:{$subtract:['$amount_due',amount]},
+  total_paid:{$add:[{$ifNull:['$total_paid','$advance_paid']},amount]},
+  payment_history:{$concatArrays:[{$ifNull:['$payment_history',[]]},[{$literal:record}]]},
+  payment_method:method,
+  payment_status:{$cond:[{$eq:[{$subtract:['$amount_due',amount]},0]},'paid','partial']}
+ }}],{new:true});
+ if(updated)return updated;
+ const existing=await OfflineAdmission.findById(id).select('_id amount_due');
+ if(!existing)throw new ApiError(404,'Offline admission not found');
+ throw new ApiError(400,`Payment exceeds outstanding due of ₹${Number(existing.amount_due||0).toFixed(2)}`);
 }
