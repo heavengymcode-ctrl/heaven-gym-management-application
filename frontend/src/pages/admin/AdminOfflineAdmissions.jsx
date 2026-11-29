@@ -4,7 +4,7 @@ import Button from '@/components/ui/Button';import Card from '@/components/ui/Ca
 import {offlineAdmissionService} from '@/services/offlineAdmissionService';import {membershipPlanService} from '@/services/membershipPlanService';import {formatCurrency} from '@/utils/formatters';
 const blank={full_name:'',phone:'',email:'',address:'',is_18_plus:false,emergency_contact_name:'',emergency_contact_phone:'',notes:'',plan_id:'',advance_paid:'0',payment_method:'cash'};
 const money=n=>formatCurrency(Number(n||0)),date=v=>v?new Date(v).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'—';
-function Tag({v}){return <Badge color={['active','paid'].includes(v)?'success':v==='partial'?'warning':'neutral'}>{v||'—'}</Badge>;}
+function Tag({v}){return <Badge tone={['active','paid'].includes(v)?'success':v==='partial'?'warning':'neutral'}>{v||'—'}</Badge>;}
 export default function AdminOfflineAdmissions(){
  const [rows,Srows]=useState([]),[plans,Splans]=useState([]),[total,Stotal]=useState(0),[pages,Spages]=useState(1),[page,Spage]=useState(1),[limit,Slimit]=useState(10),[q,Sq]=useState(''),[status,Sstatus]=useState('all'),[pay,Spay]=useState('all'),[loading,Sloading]=useState(true),[error,Serror]=useState(''),[show,Sshow]=useState(false),[form,Sform]=useState(blank),[formError,SformError]=useState(''),[saving,Ssaving]=useState(false),[view,Sview]=useState(null),[viewLoading,SviewLoading]=useState(false);
  const plan=useMemo(()=>plans.find(p=>p._id===form.plan_id),[plans,form.plan_id]),advance=Number(form.advance_paid||0),due=Math.max(0,Number(plan?.price||0)-(Number.isFinite(advance)?advance:0));
