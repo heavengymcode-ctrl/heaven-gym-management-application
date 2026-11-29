@@ -54,7 +54,6 @@ import AdminOrders from '@/pages/admin/AdminOrders';
 import AdminSupplementSelling from '@/pages/admin/AdminSupplementSelling';
 import AdminSupplementSellingDetails from '@/pages/admin/AdminSupplementSellingDetails';
 import AdminSupplementBill from '@/pages/admin/AdminSupplementBill';
-import AdminSupplementSalesHistory from '@/pages/admin/AdminSupplementSalesHistory';
 import AdminGymEquipment from '@/pages/admin/AdminGymEquipment';
 import AdminNotifications from '@/pages/admin/AdminNotifications';
 import AdminSettings from '@/pages/admin/AdminSettings';
@@ -130,7 +129,6 @@ export default function App() {
           <Route path="gym-equipment" element={<AdminGymEquipment />} />
           <Route path="orders" element={<AdminOrders />} />
           <Route path="supplement-selling" element={<AdminSupplementSelling />} />
-          <Route path="supplement-sales-history" element={<AdminSupplementSalesHistory />} />
           <Route path="supplement-selling/:id" element={<AdminSupplementSellingDetails />} />
           <Route path="supplement-selling/bill/:id" element={<AdminSupplementBill />} />
           <Route path="banners" element={<AdminBadges />} />
