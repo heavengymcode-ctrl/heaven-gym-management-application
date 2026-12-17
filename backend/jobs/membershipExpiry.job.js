@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
 import Membership from '../models/membership.model.js';
+import OfflineAdmission from '../models/offlineAdmission.model.js';
+import OfflineMembership from '../models/offlineMembership.model.js';
 import Notification from '../models/notification.model.js';
 import AppSettings from '../models/appSetting.model.js';
 import { releaseExpiredOrderReservations } from '../services/order.service.js';
@@ -10,6 +12,43 @@ export async function activateScheduledMemberships() {
     { $set: { status: 'active' } }
   );
   return { activated: result.modifiedCount || 0 };
+}
+
+export async function activateScheduledOfflineAdmissions() {
+  const now = new Date();
+  const scheduledMemberships = await OfflineMembership.find(
+    {
+      membership_type: 'initial',
+      status: 'scheduled',
+      start_date: { $lte: now },
+      end_date: { $gt: now },
+    },
+    { _id: 1, admission_id: 1 }
+  ).lean();
+
+  if (scheduledMemberships.length === 0) {
+    return { offlineAdmissionsActivated: 0 };
+  }
+
+  const membershipIds = scheduledMemberships.map((membership) => membership._id);
+  const admissionIds = scheduledMemberships.map((membership) => membership.admission_id);
+
+  const membershipResult = await OfflineMembership.updateMany(
+    { _id: { $in: membershipIds }, status: 'scheduled' },
+    { $set: { status: 'active' } }
+  );
+
+  await OfflineAdmission.updateMany(
+    {
+      _id: { $in: admissionIds },
+      status: 'scheduled',
+      start_date: { $lte: now },
+      end_date: { $gt: now },
+    },
+    { $set: { status: 'active' } }
+  );
+
+  return { offlineAdmissionsActivated: membershipResult.modifiedCount || 0 };
 }
 
 export async function expireMemberships() {
@@ -56,10 +95,11 @@ export async function sendExpiryReminders() {
 
 export async function runMembershipExpiry() {
   const activated = await activateScheduledMemberships();
+  const offlineActivated = await activateScheduledOfflineAdmissions();
   const expired = await expireMemberships();
   const reminders = await sendExpiryReminders();
   const orders = await releaseExpiredOrderReservations();
-  return { ...activated, ...expired, ...reminders, ...orders };
+  return { ...activated, ...offlineActivated, ...expired, ...reminders, ...orders };
 }
 
 export function startMembershipExpiryJob() {
