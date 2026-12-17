@@ -133,9 +133,14 @@ export async function renewOfflineMembership(admissionId, data = {}, createdBy) 
   if (plan.is_offer && ((plan.offer_start_date && new Date(plan.offer_start_date) > now) || (plan.offer_end_date && new Date(plan.offer_end_date) < now))) {
     throw new ApiError(400, 'Selected offer is not currently available');
   }
+  const discount = data.discount_amount === '' || data.discount_amount == null ? 0 : Number(data.discount_amount);
+  if (!Number.isFinite(discount) || discount < 0 || discount > Number(plan.price) || Math.round(discount * 100) !== discount * 100) {
+    throw new ApiError(400, 'Discount must be between ₹0 and plan price with up to 2 decimal places');
+  }
+  const finalAmount = money(Number(plan.price) - discount);
   const advance = data.advance_paid === '' || data.advance_paid == null ? 0 : Number(data.advance_paid);
-  if (!Number.isFinite(advance) || advance < 0 || advance > Number(plan.price) || Math.round(advance * 100) !== advance * 100) {
-    throw new ApiError(400, 'Advance must be between ₹0 and the plan price');
+  if (!Number.isFinite(advance) || advance < 0 || advance > finalAmount || Math.round(advance * 100) !== advance * 100) {
+    throw new ApiError(400, 'Advance must be between ₹0 and final membership amount after discount');
   }
   const method = data.payment_method || 'cash';
   if (!['cash', 'upi', 'card', 'bank_transfer', 'other'].includes(method)) throw new ApiError(400, 'Choose a valid payment method');
@@ -143,14 +148,14 @@ export async function renewOfflineMembership(admissionId, data = {}, createdBy) 
   if (note.length > 500) throw new ApiError(400, 'Renewal note cannot exceed 500 characters');
   const start = new Date(latest.end_date) >= now ? new Date(latest.end_date) : now;
   const end = addDays(start, Number(plan.duration_days));
-  const due = money(Number(plan.price) - advance);
+  const due = money(finalAmount - advance);
   const paymentHistory = advance > 0 ? [{
     receipt_no: receiptNo(), type: 'renewal_advance', amount: advance, method, received_at: now, received_by: createdBy,
     note: note || 'Advance received during offline membership renewal',
   }] : [];
   const membership = await OfflineMembership.create({
     admission_id: admission._id, member_id: admission.member_id, plan_id: plan._id,
-    plan_name_snapshot: plan.name, plan_price_snapshot: Number(plan.price), discount_amount: 0, final_amount: Number(plan.price), duration_days: Number(plan.duration_days),
+    plan_name_snapshot: plan.name, plan_price_snapshot: Number(plan.price), discount_amount: discount, final_amount: finalAmount, duration_days: Number(plan.duration_days),
     membership_type: 'renewal', start_date: start, end_date: end, advance_paid: advance, total_paid: advance,
     amount_due: due, payment_status: due === 0 ? 'paid' : advance > 0 ? 'partial' : 'due',
     payment_method: advance > 0 ? method : 'cash', payment_history: paymentHistory,
