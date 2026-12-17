@@ -11,7 +11,7 @@ const escape=v=>String(v).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const receiptNo=()=>`HG-OFF-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString('hex').toUpperCase()}`;
 export async function listOfflineAdmissions({q='',status='all',paymentStatus='all',page=1,limit=10}={}){
  const p=Math.max(1,Number(page)||1),l=[10,20,50].includes(Number(limit))?Number(limit):10,now=new Date(),filter={};
- if(status==='expired')filter.$or=[{status:'expired'},{status:'active',end_date:{$lt:now}}];else if(status==='scheduled')filter={...filter,status:'active',start_date:{$gt:now},end_date:{$gte:now}};else if(status==='active'){filter.status='active';filter.start_date={$lte:now};filter.end_date={$gte:now};}else if(status==='inactive')filter.status='inactive';
+ if(status==='expired')filter.$or=[{status:'expired'},{status:'active',end_date:{$lt:now}}];else if(status==='scheduled'){filter.status='active';filter.start_date={$gt:now};filter.end_date={$gte:now};}else if(status==='active'){filter.status='active';filter.start_date={$lte:now};filter.end_date={$gte:now};}else if(status==='inactive')filter.status='inactive';
  if(['paid','partial','due'].includes(paymentStatus))filter.payment_status=paymentStatus;
  const term=String(q||'').trim().slice(0,100);if(term){const rx=new RegExp(escape(term),'i'),clause={$or:[{full_name:rx},{phone:rx},{email:rx},{member_id:rx}]};if(filter.$or){filter.$and=[{$or:filter.$or},clause];delete filter.$or;}else filter.$or=clause.$or;}
  const [rows,total]=await Promise.all([OfflineAdmission.find(filter).sort({createdAt:-1}).skip((p-1)*l).limit(l).lean(),OfflineAdmission.countDocuments(filter)]);
@@ -37,7 +37,7 @@ export async function createOfflineAdmission(d={},createdBy){
  if(!mongoose.isValidObjectId(d.plan_id))throw new ApiError(400,'Select a membership plan');
  const plan=await MembershipPlan.findOne({_id:d.plan_id,is_active:true});if(!plan)throw new ApiError(404,'Selected plan is not active');
  const now=new Date();if(plan.is_offer&&((plan.offer_start_date&&new Date(plan.offer_start_date)>now)||(plan.offer_end_date&&new Date(plan.offer_end_date)<now)))throw new ApiError(400,'Selected offer is not currently available');
- const startInput=String(d.start_date||'').trim();if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(startInput))throw new ApiError(400,'Select a valid membership start date');const start=new Date(`${startInput}T00:00:00.000Z`);if(Number.isNaN(start.getTime())||start.toISOString().slice(0,10)!==startInput)throw new ApiError(400,'Select a valid membership start date');
+ const startInput=String(d.start_date||'').trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(startInput))throw new ApiError(400,'Select a valid membership start date');const start=new Date(`${startInput}T00:00:00.000Z`);if(Number.isNaN(start.getTime())||start.toISOString().slice(0,10)!==startInput)throw new ApiError(400,'Select a valid membership start date');
  const discount=d.discount_amount===''||d.discount_amount==null?0:Number(d.discount_amount);if(!Number.isFinite(discount)||discount<0||discount>Number(plan.price)||Math.round(discount*100)!==discount*100)throw new ApiError(400,'Discount must be between ₹0 and plan price with up to 2 decimal places');
  const finalAmount=Number((Number(plan.price)-discount).toFixed(2));
  const advance=d.advance_paid===''||d.advance_paid==null?0:Number(d.advance_paid);if(!Number.isFinite(advance)||advance<0||advance>finalAmount||Math.round(advance*100)!==advance*100)throw new ApiError(400,'Advance must be between ₹0 and final membership amount after discount');
@@ -53,7 +53,7 @@ export async function createOfflineAdmission(d={},createdBy){
 export async function updateOfflineAdmissionStartDate(id,d={},updatedBy){
  if(!mongoose.isValidObjectId(id))throw new ApiError(400,'Invalid offline admission ID');
  const input=String(d.start_date||'').trim();
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(input))throw new ApiError(400,'Select a valid membership start date');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(input))throw new ApiError(400,'Select a valid membership start date');
  const start=new Date(`${input}T00:00:00.000Z`);
  if(Number.isNaN(start.getTime())||start.toISOString().slice(0,10)!==input)throw new ApiError(400,'Select a valid membership start date');
  const admission=await OfflineAdmission.findById(id);
