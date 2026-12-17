@@ -11,7 +11,7 @@ const escape=v=>String(v).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const receiptNo=()=>`HG-OFF-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString('hex').toUpperCase()}`;
 export async function listOfflineAdmissions({q='',status='all',paymentStatus='all',page=1,limit=10}={}){
  const p=Math.max(1,Number(page)||1),l=[10,20,50].includes(Number(limit))?Number(limit):10,now=new Date(),filter={};
- if(status==='expired')filter.$or=[{status:'expired'},{status:'active',end_date:{$lt:now}}];else if(status==='scheduled'){filter.status='active';filter.start_date={$gt:now};filter.end_date={$gte:now};}else if(status==='active'){filter.status='active';filter.start_date={$lte:now};filter.end_date={$gte:now};}else if(status==='inactive')filter.status='inactive';
+ if(status==='expired')filter.$or=[{status:'expired'},{status:'active',end_date:{$lt:now}}];else if(status==='scheduled'){filter.status='scheduled';filter.start_date={$gt:now};filter.end_date={$gte:now};}else if(status==='active'){filter.status='active';filter.start_date={$lte:now};filter.end_date={$gte:now};}else if(status==='inactive')filter.status='inactive';
  if(['paid','partial','due'].includes(paymentStatus))filter.payment_status=paymentStatus;
  const term=String(q||'').trim().slice(0,100);if(term){const rx=new RegExp(escape(term),'i'),clause={$or:[{full_name:rx},{phone:rx},{email:rx},{member_id:rx}]};if(filter.$or){filter.$and=[{$or:filter.$or},clause];delete filter.$or;}else filter.$or=clause.$or;}
  const [rows,total]=await Promise.all([OfflineAdmission.find(filter).sort({createdAt:-1}).skip((p-1)*l).limit(l).lean(),OfflineAdmission.countDocuments(filter)]);
