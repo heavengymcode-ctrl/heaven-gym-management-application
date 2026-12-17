@@ -4,3 +4,5 @@ export const getOfflineAdmissionDetails=async(req,res,next)=>{try{res.json(await
 export const createOfflineAdmission=async(req,res,next)=>{try{const admission=await service.createOfflineAdmission(req.body,req.user._id);res.status(201).json({admission,message:'Offline admission created successfully'});}catch(e){next(e);}};
 export const updateOfflineAdmissionStartDate=async(req,res,next)=>{try{const admission=await service.updateOfflineAdmissionStartDate(req.params.id,req.body,req.user._id);res.json({admission,message:'Membership start date updated successfully'});}catch(e){next(e);}};
 export const collectOfflineAdmissionPayment=async(req,res,next)=>{try{const admission=await service.collectOfflineAdmissionPayment(req.params.id,req.body,req.user._id);res.json({admission,message:'Offline payment recorded successfully'});}catch(e){next(e);}};
+
+export const activateOfflineAdmissionNow=async(req,res,next)=>{try{const admission=await service.activateOfflineAdmissionNow(req.params.id,req.user._id);res.json({admission,message:'Offline membership activated successfully'});}catch(e){next(e);}};
