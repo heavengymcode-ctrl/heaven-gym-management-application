@@ -20,6 +20,8 @@ async function ensureInitialMembership(admission, createdBy = admission.created_
     plan_id: admission.plan_id,
     plan_name_snapshot: admission.plan_name_snapshot,
     plan_price_snapshot: admission.plan_price_snapshot,
+    discount_amount: admission.discount_amount || 0,
+    final_amount: admission.final_amount ?? Number(admission.plan_price_snapshot || 0),
     duration_days: admission.duration_days,
     membership_type: 'initial',
     start_date: admission.start_date,
@@ -51,7 +53,7 @@ function summarizeTerms(terms, admission, now) {
   const past = sorted.filter((t) => new Date(t.end_date) < now);
   const current = active.at(-1) || past.at(-1) || future[0] || {
     _id: null, membership_type: 'initial', plan_name_snapshot: admission.plan_name_snapshot,
-    plan_price_snapshot: admission.plan_price_snapshot, duration_days: admission.duration_days,
+    plan_price_snapshot: admission.plan_price_snapshot, discount_amount: admission.discount_amount || 0, final_amount: admission.final_amount ?? Number(admission.plan_price_snapshot || 0), duration_days: admission.duration_days,
     start_date: admission.start_date, end_date: admission.end_date, advance_paid: admission.advance_paid,
     total_paid: admission.total_paid ?? admission.advance_paid, amount_due: admission.amount_due,
     payment_status: admission.payment_status, payment_history: admission.payment_history || [],
@@ -148,7 +150,7 @@ export async function renewOfflineMembership(admissionId, data = {}, createdBy) 
   }] : [];
   const membership = await OfflineMembership.create({
     admission_id: admission._id, member_id: admission.member_id, plan_id: plan._id,
-    plan_name_snapshot: plan.name, plan_price_snapshot: Number(plan.price), duration_days: Number(plan.duration_days),
+    plan_name_snapshot: plan.name, plan_price_snapshot: Number(plan.price), discount_amount: 0, final_amount: Number(plan.price), duration_days: Number(plan.duration_days),
     membership_type: 'renewal', start_date: start, end_date: end, advance_paid: advance, total_paid: advance,
     amount_due: due, payment_status: due === 0 ? 'paid' : advance > 0 ? 'partial' : 'due',
     payment_method: advance > 0 ? method : 'cash', payment_history: paymentHistory,
