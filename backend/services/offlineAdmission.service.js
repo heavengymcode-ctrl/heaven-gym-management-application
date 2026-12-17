@@ -11,7 +11,7 @@ const escape=v=>String(v).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const receiptNo=()=>`HG-OFF-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString('hex').toUpperCase()}`;
 export async function listOfflineAdmissions({q='',status='all',paymentStatus='all',page=1,limit=10}={}){
  const p=Math.max(1,Number(page)||1),l=[10,20,50].includes(Number(limit))?Number(limit):10,now=new Date(),filter={};
- if(status==='expired')filter.$or=[{status:'expired'},{status:'active',end_date:{$lt:now}}];else if(status==='scheduled'){filter.status='scheduled';filter.start_date={$gt:now};filter.end_date={$gte:now};}else if(status==='active'){filter.status='active';filter.start_date={$lte:now};filter.end_date={$gte:now};}else if(status==='inactive')filter.status='inactive';
+ if(status==='expired')filter.$or=[{status:'expired'},{status:{$in:['active','scheduled']},end_date:{$lte:now}}];else if(status==='scheduled'){filter.status='scheduled';filter.end_date={$gte:now};}else if(status==='active'){filter.status='active';filter.start_date={$lte:now};filter.end_date={$gte:now};}else if(status==='inactive')filter.status='inactive';
  if(['paid','partial','due'].includes(paymentStatus))filter.payment_status=paymentStatus;
  const term=String(q||'').trim().slice(0,100);if(term){const rx=new RegExp(escape(term),'i'),clause={$or:[{full_name:rx},{phone:rx},{email:rx},{member_id:rx}]};if(filter.$or){filter.$and=[{$or:filter.$or},clause];delete filter.$or;}else filter.$or=clause.$or;}
  const [rows,total]=await Promise.all([OfflineAdmission.find(filter).sort({createdAt:-1}).skip((p-1)*l).limit(l).lean(),OfflineAdmission.countDocuments(filter)]);
@@ -67,6 +67,23 @@ export async function updateOfflineAdmissionStartDate(id,d={},updatedBy){
  admission.start_date=start;admission.end_date=end;admission.status=initial.status;await admission.save();
  return admission;
 }
+export async function activateOfflineAdmissionNow(id,activatedBy){
+ if(!mongoose.isValidObjectId(id))throw new ApiError(400,'Invalid offline admission ID');
+ const admission=await OfflineAdmission.findById(id);
+ if(!admission)throw new ApiError(404,'Offline admission not found');
+ if(admission.status==='inactive')throw new ApiError(409,'Inactive offline admission cannot be activated.');
+ const renewalExists=await OfflineMembership.exists({admission_id:id,membership_type:'renewal'});
+ if(renewalExists)throw new ApiError(409,'This admission already has a renewal. Manage its current membership from Offline Membership Renewals.');
+ const initial=await OfflineMembership.findOne({admission_id:id,membership_type:'initial'});
+ if(!initial)throw new ApiError(404,'Initial membership record not found');
+ if(initial.status!=='scheduled')throw new ApiError(409,'Only a scheduled membership can be manually activated.');
+ const now=new Date(); const end=new Date(now);
+ end.setUTCDate(end.getUTCDate()+Number(initial.duration_days||admission.duration_days));
+ initial.start_date=now; initial.end_date=end; initial.status='active'; await initial.save();
+ admission.start_date=now; admission.end_date=end; admission.status='active'; await admission.save();
+ return admission;
+}
+
 export async function collectOfflineAdmissionPayment(id,d={},receivedBy){
  if(!mongoose.isValidObjectId(id))throw new ApiError(400,'Invalid offline admission ID');
  const amount=Number(d.amount),method=d.payment_method||'cash',note=String(d.note||'').trim();
