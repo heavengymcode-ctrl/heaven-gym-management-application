@@ -44,7 +44,7 @@ export async function createOfflineAdmission(d={},createdBy){
  const method=d.payment_method||'cash';if(!['cash','other'].includes(method))throw new ApiError(400,'Choose a valid offline payment method');
  let member_id;for(let i=0;i<10;i++){const candidate=generateMemberId();if(!await OfflineAdmission.exists({member_id:candidate})&&!await GymAdmission.exists({member_id:candidate})){member_id=candidate;break;}}
  if(!member_id)throw new ApiError(500,'Could not generate unique member ID');
- const due=Number((finalAmount-advance).toFixed(2)),end=new Date(start);end.setUTCDate(end.getUTCDate()+Number(plan.duration_days));const membershipStatus=start>now?'scheduled':'active';
+ const due=Number((finalAmount-advance).toFixed(2)),end=new Date(start);end.setUTCDate(end.getUTCDate()+Number(plan.duration_days));const membershipStatus=start>now?'scheduled':end<now?'expired':'active';
  const paymentHistory=advance>0?[{receipt_no:receiptNo(),type:'admission_advance',amount:advance,method,received_at:now,received_by:createdBy,note:'Advance received during admission'}]:[];
  const admission=await OfflineAdmission.create({member_id,full_name:name,phone,email,address,is_18_plus:true,emergency_contact_name:ec,emergency_contact_phone:ep,notes,plan_id:plan._id,plan_name_snapshot:plan.name,plan_price_snapshot:Number(plan.price),discount_amount:discount,final_amount:finalAmount,duration_days:Number(plan.duration_days),advance_paid:advance,total_paid:advance,amount_due:due,payment_method:advance>0?method:'cash',payment_status:due===0?'paid':advance>0?'partial':'due',payment_history:paymentHistory,admission_date:now,start_date:start,end_date:end,status:'active',created_by:createdBy});
  await OfflineMembership.create({admission_id:admission._id,member_id,plan_id:plan._id,plan_name_snapshot:plan.name,plan_price_snapshot:Number(plan.price),discount_amount:discount,final_amount:finalAmount,duration_days:Number(plan.duration_days),membership_type:'initial',start_date:start,end_date:end,advance_paid:advance,total_paid:advance,amount_due:due,payment_status:due===0?'paid':advance>0?'partial':'due',payment_method:advance>0?method:'cash',payment_history:paymentHistory,status:membershipStatus,created_by:createdBy});
@@ -63,7 +63,7 @@ export async function updateOfflineAdmissionStartDate(id,d={},updatedBy){
  const initial=await OfflineMembership.findOne({admission_id:id,membership_type:'initial'});
  if(!initial)throw new ApiError(404,'Initial membership record not found');
  const end=new Date(start);end.setUTCDate(end.getUTCDate()+Number(admission.duration_days));
- initial.start_date=start;initial.end_date=end;initial.status=start>new Date()?'scheduled':'active';await initial.save();
+ initial.start_date=start;initial.end_date=end;const now=new Date();initial.status=start>now?'scheduled':end<now?'expired':'active';await initial.save();
  admission.start_date=start;admission.end_date=end;await admission.save();
  return admission;
 }
