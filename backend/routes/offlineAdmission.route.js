@@ -1,5 +1,5 @@
 import {Router} from 'express';
-import {listOfflineAdmissions,getOfflineAdmissionDetails,createOfflineAdmission,collectOfflineAdmissionPayment} from '../controllers/offlineAdmission.controller.js';
+import {listOfflineAdmissions,getOfflineAdmissionDetails,createOfflineAdmission,collectOfflineAdmissionPayment,updateOfflineAdmissionStartDate} from '../controllers/offlineAdmission.controller.js';
 import {listOfflineMembershipRenewals,getOfflineMembershipRenewalDetails,renewOfflineMembership,collectOfflineMembershipDue} from '../controllers/offlineMembership.controller.js';
 import {adminMiddleware} from '../middlewares/admin.middleware.js';
 const router=Router();
@@ -11,5 +11,6 @@ router.post('/:id/memberships/:membershipId/payments',collectOfflineMembershipDu
 router.get('/',listOfflineAdmissions);
 router.post('/',createOfflineAdmission);
 router.post('/:id/payments',collectOfflineAdmissionPayment);
+router.patch('/:id/start-date',updateOfflineAdmissionStartDate);
 router.get('/:id',getOfflineAdmissionDetails);
 export default router;
