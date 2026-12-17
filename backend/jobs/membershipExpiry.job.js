@@ -62,6 +62,26 @@ export async function expireMemberships() {
   return { expired: result.modifiedCount || 0 };
 }
 
+export async function expireOfflineAdmissions() {
+  const now = new Date();
+  const expiredInitials = await OfflineMembership.find(
+    { membership_type: 'initial', status: { $in: ['active', 'scheduled'] }, end_date: { $lte: now } },
+    { _id: 1, admission_id: 1 }
+  ).lean();
+  if (expiredInitials.length === 0) return { offlineAdmissionsExpired: 0 };
+  const membershipIds = expiredInitials.map((membership) => membership._id);
+  const admissionIds = expiredInitials.map((membership) => membership.admission_id);
+  const membershipResult = await OfflineMembership.updateMany(
+    { _id: { $in: membershipIds }, status: { $in: ['active', 'scheduled'] } },
+    { $set: { status: 'expired' } }
+  );
+  await OfflineAdmission.updateMany(
+    { _id: { $in: admissionIds }, status: { $in: ['active', 'scheduled'] }, end_date: { $lte: now } },
+    { $set: { status: 'expired' } }
+  );
+  return { offlineAdmissionsExpired: membershipResult.modifiedCount || 0 };
+}
+
 export async function sendExpiryReminders() {
   const now = new Date();
   const twoDaysFromNow = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000);
@@ -97,9 +117,10 @@ export async function runMembershipExpiry() {
   const activated = await activateScheduledMemberships();
   const offlineActivated = await activateScheduledOfflineAdmissions();
   const expired = await expireMemberships();
+  const offlineExpired = await expireOfflineAdmissions();
   const reminders = await sendExpiryReminders();
   const orders = await releaseExpiredOrderReservations();
-  return { ...activated, ...offlineActivated, ...expired, ...reminders, ...orders };
+  return { ...activated, ...offlineActivated, ...expired, ...offlineExpired, ...reminders, ...orders };
 }
 
 export function startMembershipExpiryJob() {
