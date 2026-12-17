@@ -16,6 +16,8 @@ const schema = new mongoose.Schema({
   plan_id: { type: mongoose.Schema.Types.ObjectId, ref: 'MembershipPlan', required: true },
   plan_name_snapshot: { type: String, required: true, trim: true },
   plan_price_snapshot: { type: Number, required: true, min: 0 },
+  discount_amount: { type: Number, default: 0, min: 0 },
+  final_amount: { type: Number, default: null, min: 0 },
   duration_days: { type: Number, required: true, min: 1 },
   membership_type: { type: String, enum: ['initial', 'renewal'], required: true, index: true },
   start_date: { type: Date, required: true, index: true },
