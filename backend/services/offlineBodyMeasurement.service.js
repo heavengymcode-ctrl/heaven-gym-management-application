@@ -3,7 +3,7 @@ import OfflineAdmission from '../models/offlineAdmission.model.js';
 import OfflineBodyMeasurement from '../models/offlineBodyMeasurement.model.js';
 import { ApiError } from '../utils/errors.utils.js';
 
-const escape = (value) => String(value).replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&');
+const escape = (value) => String(value).replace(/[.*+?^${}()|[\\]\\]/g, '\\const escape = (value) => String(value).replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&');');
 const fields = ['age', 'height', 'weight', 'stomach', 'chest', 'biceps', 'back', 'legs', 'body_fat', 'muscle_mass'];
 const limits = { age: 120, height: 300, weight: 500, stomach: 300, chest: 300, biceps: 150, back: 300, legs: 300, body_fat: 100, muscle_mass: 500 };
 
