@@ -172,7 +172,7 @@ export default function AdminOfflineBodyMeasurements() {
         setError('Member ka valid 10-digit WhatsApp number available nahi hai. Pehle member phone number update karein.');
         return;
       }
-      const message = `Hello ${selected.full_name || 'Member'}, your Heaven Gym body measurement report for ${monthName(record.measurement_date)} is ready. Please find the PDF receipt attached.`;
+      const message = `Hello ${selected.full_name || 'Member'},\n\nI am sharing your monthly body measurement report for ${monthName(record.measurement_date)} from Heaven Gym. Please find the PDF report attached for your reference.\n\nRegards,\nHeaven Gym Team`;
       const whatsappUrl = `https://wa.me/91${phone}?text=${encodeURIComponent(message)}`;
       const whatsappWindow = window.open(whatsappUrl, '_blank');
       if (!whatsappWindow) {
