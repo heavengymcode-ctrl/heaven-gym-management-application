@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Search, Plus, Pencil, Trash2, MessageCircle, ChevronLeft, ChevronRight, X, ArrowLeft } from 'lucide-react';
+import { Search, Plus, Pencil, Trash2, FileDown, ChevronLeft, ChevronRight, X, ArrowLeft } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Badge from '@/components/ui/Badge';
@@ -86,23 +86,89 @@ export default function AdminOfflineBodyMeasurements() {
       await loadRecords(selected._id, Math.min(recordPage, recordPages));
     } catch (e) { setError(e?.response?.data?.error || 'Could not delete measurement'); }
   }
-  function shareReceipt(record) {
-    const values = FIELDS.map(([key, label, unit]) => `${label}: ${record[key] ? `${record[key]} ${unit}` : '—'}`).join('\n');
-    const message = [
-      'HEAVEN GYM — BODY MEASUREMENT REPORT',
-      `Member: ${selected.full_name}`,
-      `Member ID: ${selected.member_id}`,
-      `Measurement month: ${monthName(record.measurement_date)}`,
-      `Date: ${formatDate(record.measurement_date)}`,
-      '------------------------------',
-      values,
-      record.notes ? `Notes: ${record.notes}` : '',
-      '------------------------------',
-      'Keep tracking your progress. Thank you — Heaven Gym',
-    ].filter(Boolean).join('\n');
+  function createReceiptPdf(record) {
+    const month = monthName(record.measurement_date);
     const phone = phoneDigits(selected.phone);
-    const url = `https://wa.me/${phone ? (phone.length === 10 ? `91${phone}` : phone) : ''}?text=${encodeURIComponent(message)}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    const lines = [
+      { text: 'HEAVEN GYM', size: 22, bold: true, color: [25, 55, 45] },
+      { text: 'BODY MEASUREMENT REPORT', size: 12, bold: true, color: [65, 85, 75] },
+      { text: 'MONTHLY PROGRESS TRACKING', size: 8, color: [115, 125, 120] },
+      { gap: 12 },
+      { text: 'MEMBER DETAILS', size: 10, bold: true, color: [25, 55, 45] },
+      { text: `Name: ${selected.full_name || '—'}`, size: 10 },
+      { text: `Member ID: ${selected.member_id || '—'}`, size: 10 },
+      { text: `Phone: ${selected.phone || '—'}`, size: 10 },
+      { text: `Report month: ${month}`, size: 10 },
+      { text: `Measurement date: ${formatDate(record.measurement_date)}`, size: 10 },
+      { gap: 12 },
+      { text: 'BODY MEASUREMENTS', size: 10, bold: true, color: [25, 55, 45] },
+      ...FIELDS.map(([key, label, unit]) => ({ text: `${label}: ${record[key] ? `${record[key]} ${unit}` : 'Not recorded'}`, size: 10 })),
+      { gap: 10 },
+      { text: 'TRAINER NOTES', size: 10, bold: true, color: [25, 55, 45] },
+      { text: record.notes || 'No additional notes.', size: 9 },
+      { gap: 18 },
+      { text: 'Thank you for being a part of Heaven Gym.', size: 10, bold: true, color: [25, 55, 45] },
+      { text: 'This report is prepared from the measurements recorded by the gym.', size: 8, color: [115, 125, 120] },
+    ];
+    const esc = (value) => String(value).normalize('NFKD').replace(/[^\\x20-\\x7E]/g, '-').replace(/([\\\\()])/g, '\\\\$1');
+    const commands = ['0.96 0.97 0.95 rg 0 0 595 842 re f', '1 1 1 rg 38 38 519 766 re f', '0.10 0.22 0.18 rg 38 710 519 94 re f'];
+    let y = 775;
+    for (const line of lines) {
+      if (line.gap) { y -= line.gap; continue; }
+      const color = (line.color || [45, 55, 50]).map((v) => (v / 255).toFixed(3)).join(' ');
+      commands.push(`${color} rg BT /${line.bold ? 'F2' : 'F1'} ${line.size} Tf 58 ${y} Td (${esc(line.text)}) Tj ET`);
+      y -= line.size >= 18 ? 30 : line.size >= 12 ? 20 : 17;
+    }
+    commands.push('0.10 0.22 0.18 RG 1 w 58 88 m 537 88 l S');
+    commands.push('0.45 0.50 0.47 rg BT /F1 8 Tf 58 70 Td (HEAVEN GYM  |  BODY MEASUREMENT RECORD) Tj ET');
+    const stream = commands.join('\\n');
+    const objects = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
+      `<< /Length ${new TextEncoder().encode(stream).length} >>\\nstream\\n${stream}\\nendstream`,
+    ];
+    let pdf = '%PDF-1.4\\n';
+    const offsets = [0];
+    objects.forEach((object, index) => {
+      offsets.push(new TextEncoder().encode(pdf).length);
+      pdf += `${index + 1} 0 obj\\n${object}\\nendobj\\n`;
+    });
+    const xref = new TextEncoder().encode(pdf).length;
+    pdf += `xref\\n0 ${objects.length + 1}\\n0000000000 65535 f \\n`;
+    offsets.slice(1).forEach((offset) => { pdf += `${String(offset).padStart(10, '0')} 00000 n \\n`; });
+    pdf += `trailer\\n<< /Size ${objects.length + 1} /Root 1 0 R >>\\nstartxref\\n${xref}\\n%%EOF`;
+    const blob = new Blob([pdf], { type: 'application/pdf' });
+    const safeName = String(selected.full_name || 'member').replace(/[^a-z0-9-_]/gi, '-');
+    return { blob, file: new File([blob], `Heaven-Gym-${safeName}-${month.replace(/[^a-z0-9]/gi, '-')}-Measurement.pdf`, { type: 'application/pdf' }), phone };
+  }
+
+  async function shareReceipt(record) {
+    try {
+      const { blob, file, phone } = createReceiptPdf(record);
+      const message = `Hello ${selected.full_name || 'Member'}, your Heaven Gym body measurement report for ${monthName(record.measurement_date)} is attached as a PDF.`;
+      if (navigator.canShare?.({ files: [file] }) && navigator.share) {
+        await navigator.share({ files: [file], title: 'Heaven Gym Body Measurement Report', text: message });
+        setNotice('PDF sharing opened. Select WhatsApp and send the attached receipt.');
+        return;
+      }
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = file.name;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      const digits = phone ? (phone.length === 10 ? `91${phone}` : phone) : '';
+      const whatsappUrl = `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+      setNotice('PDF downloaded. WhatsApp opened; attach the downloaded PDF in that chat and send it.');
+    } catch (shareError) {
+      if (shareError?.name !== 'AbortError') setError('Could not create or share the PDF. Please try again.');
+    }
   }
 
   return <div className="space-y-5 sm:space-y-6">
@@ -136,7 +202,7 @@ export default function AdminOfflineBodyMeasurements() {
       {loadingRecords ? <Card><p className="py-8 text-center text-sm text-surface-500">Loading measurement history…</p></Card> : groups.length ? groups.map((group) => <Card key={group.key} padding={false}>
         <div className="flex items-center justify-between border-b border-surface-200 px-4 py-4 dark:border-surface-800"><div><h3 className="font-bold text-ink-950 dark:text-white">{group.label}</h3><p className="mt-1 text-xs text-surface-500">{group.items.length} record(s) on this page</p></div><Badge>{group.key}</Badge></div>
         {group.items.map((record) => <div key={record._id} className="border-b border-surface-100 p-4 last:border-0 dark:border-surface-800">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold text-ink-950 dark:text-white">{formatDate(record.measurement_date)}</p><p className="text-xs text-surface-500">Recorded {formatDate(record.createdAt)}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => shareReceipt(record)}><MessageCircle size={14}/> WhatsApp Receipt</Button><Button size="sm" variant="outline" onClick={() => openEdit(record)}><Pencil size={13}/> Edit</Button><Button size="sm" variant="danger" onClick={() => removeRecord(record)}><Trash2 size={13}/> Delete</Button></div></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold text-ink-950 dark:text-white">{formatDate(record.measurement_date)}</p><p className="text-xs text-surface-500">Recorded {formatDate(record.createdAt)}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => shareReceipt(record)}><FileDown size={14}/> Share PDF on WhatsApp</Button><Button size="sm" variant="outline" onClick={() => openEdit(record)}><Pencil size={13}/> Edit</Button><Button size="sm" variant="danger" onClick={() => removeRecord(record)}><Trash2 size={13}/> Delete</Button></div></div>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">{FIELDS.map(([key, label, unit]) => <div key={key} className="rounded-xl bg-surface-50 p-3 dark:bg-surface-800/60"><p className="text-[11px] text-surface-500">{label}</p><p className="mt-1 text-sm font-bold text-ink-900 dark:text-white">{record[key] || '—'} <span className="text-[10px] font-medium text-surface-500">{unit}</span></p></div>)}</div>
           {record.notes && <p className="mt-3 rounded-lg bg-surface-50 p-3 text-sm text-surface-600 dark:bg-surface-800/60">{record.notes}</p>}
         </div>)}
