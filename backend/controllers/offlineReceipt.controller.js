@@ -14,3 +14,22 @@ export const listOfflineReceipts = async (req, res, next) => {
     next(error);
   }
 };
+
+
+export const listOfflineReceiptMembers = async (req, res, next) => {
+  try {
+    const { listOfflineReceiptMembers: listMembers } = await import('../services/offlineReceipt.service.js');
+    res.json(await listMembers(req.query));
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getOfflineMemberReceiptHistory = async (req, res, next) => {
+  try {
+    const { getOfflineMemberReceiptHistory: getHistory } = await import('../services/offlineReceipt.service.js');
+    res.json(await getHistory(req.params.admissionId));
+  } catch (error) {
+    next(error);
+  }
+};
