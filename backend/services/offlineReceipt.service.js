@@ -64,7 +64,7 @@ export async function listOfflineReceipts({
   const admissionFilter = {};
 
   if (term) {
-    const escapedTerm = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escapedTerm = escape(term);
     const rx = new RegExp(escapedTerm, 'i');
     admissionFilter.$or = [
       { full_name: rx },
