@@ -116,3 +116,76 @@ export async function listOfflineReceipts({
     pages: Math.max(1, Math.ceil(total / safeLimit)),
   };
 }
+
+
+export async function listOfflineReceiptMembers({ q = '', page = 1, limit = 10 } = {}) {
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeLimit = [10, 20, 50].includes(Number(limit)) ? Number(limit) : 10;
+  const term = String(q || '').trim().slice(0, 100);
+  const filter = {};
+  if (term) {
+    const escapedTerm = term.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
+    const rx = new RegExp(escapedTerm, 'i');
+    filter.$or = [
+      { full_name: rx },
+      { phone: rx },
+      { email: rx },
+      { member_id: rx },
+    ];
+  }
+
+  const [rows, total] = await Promise.all([
+    OfflineAdmission.find(filter)
+      .select('member_id full_name phone email status admission_date start_date end_date createdAt')
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((safePage - 1) * safeLimit)
+      .limit(safeLimit)
+      .lean(),
+    OfflineAdmission.countDocuments(filter),
+  ]);
+
+  return {
+    rows,
+    total,
+    page: safePage,
+    limit: safeLimit,
+    pages: Math.max(1, Math.ceil(total / safeLimit)),
+  };
+}
+
+export async function getOfflineMemberReceiptHistory(admissionId) {
+  const admission = await OfflineAdmission.findById(admissionId).lean();
+  if (!admission) {
+    const { ApiError } = await import('../utils/errors.utils.js');
+    throw new ApiError(404, 'Offline member not found');
+  }
+
+  const memberships = await OfflineMembership.find({ admission_id: admission._id })
+    .populate('created_by', 'full_name')
+    .sort({ start_date: 1, createdAt: 1, _id: 1 })
+    .lean();
+
+  const hasInitial = memberships.some((item) => item.membership_type === 'initial');
+  const history = memberships.map((item) => ({
+    ...item,
+    receipt_no: receiptNumber(item),
+    admission,
+    receipt_date: item.createdAt || item.start_date,
+    payment_history: [...(item.payment_history || [])].sort(
+      (a, b) => new Date(a.received_at || 0) - new Date(b.received_at || 0),
+    ),
+  }));
+
+  if (!hasInitial) {
+    const legacyRows = await getLegacyAdmissionReceipts([admission]);
+    history.unshift(...legacyRows);
+  }
+
+  history.sort((a, b) => (
+    new Date(a.receipt_date || a.createdAt || a.start_date || 0)
+      - new Date(b.receipt_date || b.createdAt || b.start_date || 0)
+    || String(a._id).localeCompare(String(b._id))
+  ));
+
+  return { member: admission, rows: history, total: history.length };
+}
