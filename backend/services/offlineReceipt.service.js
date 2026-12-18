@@ -12,54 +12,62 @@ function receiptNumber(term) {
 
 async function ensureLegacyAdmissionTerms(admissions) {
   if (!admissions.length) return;
+
   const ids = admissions.map((item) => item._id);
   const existing = await OfflineMembership.find({
     admission_id: { $in: ids },
     membership_type: 'initial',
   }).select('admission_id').lean();
+
   const existingIds = new Set(existing.map((item) => String(item.admission_id)));
   const missing = admissions.filter((item) => !existingIds.has(String(item._id)));
-  if (!missing.length) return;
 
-  await OfflineMembership.bulkWrite(missing.map((admission) => ({
-    updateOne: {
-      filter: { admission_id: admission._id, membership_type: 'initial' },
-      update: {
-        $setOnInsert: {
-          admission_id: admission._id,
-          member_id: admission.member_id,
-          plan_id: admission.plan_id,
-          plan_name_snapshot: admission.plan_name_snapshot,
-          plan_price_snapshot: admission.plan_price_snapshot,
-          discount_amount: admission.discount_amount || 0,
-          final_amount: admission.final_amount ?? Number(admission.plan_price_snapshot || 0),
-          duration_days: admission.duration_days,
-          membership_type: 'initial',
-          start_date: admission.start_date,
-          end_date: admission.end_date,
-          advance_paid: admission.advance_paid || 0,
-          total_paid: admission.total_paid ?? admission.advance_paid ?? 0,
-          amount_due: admission.amount_due || 0,
-          payment_status: admission.payment_status || 'due',
-          payment_method: admission.payment_method || 'cash',
-          payment_history: (admission.payment_history || []).map((payment) => ({
-            receipt_no: payment.receipt_no,
-            type: payment.type,
-            amount: payment.amount,
-            method: payment.method,
-            received_at: payment.received_at,
-            received_by: payment.received_by || admission.created_by,
-            note: payment.note || '',
-          })),
-          status: admission.status === 'inactive' ? 'expired' : admission.status || 'active',
-          created_by: admission.created_by,
-          createdAt: admission.createdAt || admission.admission_date || new Date(),
-          updatedAt: new Date(),
-        },
-      },
-      upsert: true,
-    },
-  })), { ordered: false });
+  // Create legacy initial terms one at a time. This avoids a large bulkWrite
+  // and lets Mongoose apply schema defaults and timestamp handling normally.
+  for (const admission of missing) {
+    const paymentHistory = (admission.payment_history || [])
+      .filter((payment) => Number(payment.amount) > 0)
+      .map((payment) => ({
+        receipt_no: payment.receipt_no || `HG-LEGACY-${String(admission._id).slice(-8).toUpperCase()}`,
+        type: ['admission_advance', 'due_payment', 'renewal_advance', 'renewal_due_payment'].includes(payment.type)
+          ? payment.type
+          : 'due_payment',
+        amount: Number(payment.amount),
+        method: ['cash', 'upi', 'card', 'bank_transfer', 'other'].includes(payment.method)
+          ? payment.method
+          : 'cash',
+        received_at: payment.received_at || admission.admission_date || admission.createdAt || new Date(),
+        received_by: payment.received_by || admission.created_by,
+        note: payment.note || '',
+      }))
+      .filter((payment) => payment.received_by);
+
+    await OfflineMembership.create({
+      admission_id: admission._id,
+      member_id: admission.member_id,
+      plan_id: admission.plan_id,
+      plan_name_snapshot: admission.plan_name_snapshot,
+      plan_price_snapshot: admission.plan_price_snapshot,
+      discount_amount: admission.discount_amount || 0,
+      final_amount: admission.final_amount ?? Number(admission.plan_price_snapshot || 0),
+      duration_days: admission.duration_days,
+      membership_type: 'initial',
+      start_date: admission.start_date,
+      end_date: admission.end_date,
+      advance_paid: admission.advance_paid || 0,
+      total_paid: admission.total_paid ?? admission.advance_paid ?? 0,
+      amount_due: admission.amount_due || 0,
+      payment_status: ['paid', 'partial', 'due'].includes(admission.payment_status)
+        ? admission.payment_status
+        : 'due',
+      payment_method: ['cash', 'upi', 'card', 'bank_transfer', 'other'].includes(admission.payment_method)
+        ? admission.payment_method
+        : 'cash',
+      payment_history: paymentHistory,
+      status: admission.status === 'inactive' ? 'expired' : admission.status || 'active',
+      created_by: admission.created_by,
+    });
+  }
 }
 
 export async function listOfflineReceipts({
