@@ -83,9 +83,7 @@ export async function listOfflineReceipts({
     ];
   }
 
-  const admissions = await OfflineAdmission.find(admissionFilter)
-    .select('member_id full_name phone email address admission_date createdAt')
-    .lean();
+  const admissions = await OfflineAdmission.find(admissionFilter).lean();
   await ensureLegacyAdmissionTerms(admissions);
   const admissionIds = admissions.map((item) => item._id);
   const filter = { admission_id: { $in: admissionIds } };
