@@ -38,7 +38,7 @@ export async function createOfflineAdmission(d={},createdBy){
  const startInput=String(d.start_date||'').trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(startInput))throw new ApiError(400,'Select a valid membership start date');const start=new Date(`${startInput}T00:00:00+05:30`);if(Number.isNaN(start.getTime())||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(start)!==startInput)throw new ApiError(400,'Select a valid membership start date');
  const measurementInput=d.measurement&&typeof d.measurement==='object'?d.measurement:null;
  const measurementFields=['age','height','weight','stomach','chest','biceps','back','legs','body_fat','muscle_mass'];
- const measurementLimits={age:120,height:300,weight:500,stomach:300,chest:300,biceps:150,back:300,legs:300,body_fat:100,muscle_mass:500};
+ const measurementLimits={age:[13,100],height:[50,250],weight:[20,300],stomach:[1,300],chest:[1,300],biceps:[1,100],back:[1,300],legs:[1,300],body_fat:[0,75],muscle_mass:[1,300]};
  let measurementPayload=null;
  if(measurementInput){
   const hasValues=measurementFields.some(field=>String(measurementInput[field]??'').trim()!=='');
@@ -51,7 +51,7 @@ export async function createOfflineAdmission(d={},createdBy){
    if(measurementPayload.notes.length>2000)throw new ApiError(400,'Measurement notes cannot exceed 2000 characters');
    for(const field of measurementFields){
     const raw=measurementInput[field],value=raw===''||raw==null||raw===undefined?0:Number(raw);
-    if(!Number.isFinite(value)||value<0||value>measurementLimits[field]||(field==='age'&&!Number.isInteger(value)))throw new ApiError(400,`Invalid body measurement value: ${field.replaceAll('_',' ')}`);
+    if(!Number.isFinite(value)||value<0||(String(raw??'').trim()!==''&&(value<measurementLimits[field][0]||value>measurementLimits[field][1]))||(field==='age'&&!Number.isInteger(value)))throw new ApiError(400,`Invalid body measurement value: ${field.replaceAll('_',' ')}`);
     measurementPayload[field]=value;
    }
    if(!measurementFields.some(field=>measurementPayload[field]>0))measurementPayload=null;
