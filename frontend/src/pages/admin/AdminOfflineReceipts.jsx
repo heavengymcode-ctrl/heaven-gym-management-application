@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Search, FileDown, ChevronLeft, ChevronRight, Receipt, MessageCircle } from 'lucide-react';
+import { Search, FileDown, ChevronLeft, ChevronRight, MessageCircle } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Badge from '@/components/ui/Badge';
@@ -51,10 +51,10 @@ function createReceiptPdf(receipt) {
     { text: `Payment status: ${String(receipt.payment_status || 'due').toUpperCase()}`, size: 10, bold: true },
     { gap: 14 },
     { text: 'PAYMENT ENTRIES', size: 11, bold: true, color: [25, 55, 45] },
-    ...(payments.length ? payments.map((payment, index) => ({
+    ...(payments.length ? payments.slice(-8).map((payment, index) => ({
       text: `${index + 1}. ${money(payment.amount)} | ${paymentLabel(payment.method)} | ${date(payment.received_at)} | ${payment.receipt_no || '—'}`,
       size: 8,
-    })) : [{ text: 'No payment has been recorded yet. This receipt confirms the membership charge and current due.', size: 8 }]),
+    })).concat(payments.length > 8 ? [{ text: 'Showing the latest 8 payment entries.', size: 8 }] : []) : [{ text: 'No payment has been recorded yet. This receipt confirms the membership charge and current due.', size: 8 }]),
     { gap: 14 },
     { text: 'Thank you for choosing Heaven Gym.', size: 10, bold: true, color: [25, 55, 45] },
     { text: 'Please keep this receipt for your records.', size: 8, color: [115, 125, 120] },
