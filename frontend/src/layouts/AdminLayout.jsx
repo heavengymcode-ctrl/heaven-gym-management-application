@@ -20,6 +20,7 @@ const navItems = [
   { to: '/admin/admissions', icon: UserPlus, label: 'Admissions' },
   { to: '/admin/offline-admissions', icon: UserPlus, label: 'Offline Admissions' },
   { to: '/admin/offline-membership-renewals', icon: RefreshCw, label: 'Offline Membership Renewal' },
+  { to: '/admin/offline-body-measurements', icon: Ruler, label: 'Offline Body Measurements' },
   { to: '/admin/users', icon: Users, label: 'Members' },
   { to: '/admin/membership-plans', icon: CreditCard, label: 'Plans' },
   { to: '/admin/memberships', icon: ClipboardList, label: 'Memberships' },
