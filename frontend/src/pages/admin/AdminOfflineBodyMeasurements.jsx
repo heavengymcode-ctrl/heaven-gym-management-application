@@ -145,15 +145,21 @@ export default function AdminOfflineBodyMeasurements() {
     return { blob, file: new File([blob], `Heaven-Gym-${safeName}-${month.replace(/[^a-z0-9]/gi, '-')}-Measurement.pdf`, { type: 'application/pdf' }), phone };
   }
 
-  async function shareReceipt(record) {
+  function shareReceipt(record) {
     try {
       const { blob, file, phone } = createReceiptPdf(record);
-      const message = `Hello ${selected.full_name || 'Member'}, your Heaven Gym body measurement report for ${monthName(record.measurement_date)} is attached as a PDF.`;
-      if (navigator.canShare?.({ files: [file] }) && navigator.share) {
-        await navigator.share({ files: [file], title: 'Heaven Gym Body Measurement Report', text: message });
-        setNotice('PDF sharing opened. Select WhatsApp and send the attached receipt.');
+      if (!phone || phone.length !== 10) {
+        setError('Member ka valid 10-digit WhatsApp number available nahi hai. Pehle member phone number update karein.');
         return;
       }
+      const message = `Hello ${selected.full_name || 'Member'}, your Heaven Gym body measurement report for ${monthName(record.measurement_date)} is ready. Please find the PDF receipt attached.`;
+      const whatsappUrl = `https://wa.me/91${phone}?text=${encodeURIComponent(message)}`;
+      const whatsappWindow = window.open(whatsappUrl, '_blank');
+      if (!whatsappWindow) {
+        setError('Browser ne WhatsApp popup block kar diya. Is site ke liye popups allow karke dobara try karein.');
+        return;
+      }
+
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = objectUrl;
@@ -162,12 +168,9 @@ export default function AdminOfflineBodyMeasurements() {
       anchor.click();
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
-      const digits = phone ? (phone.length === 10 ? `91${phone}` : phone) : '';
-      const whatsappUrl = `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
-      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
-      setNotice('PDF downloaded. WhatsApp opened; attach the downloaded PDF in that chat and send it.');
-    } catch (shareError) {
-      if (shareError?.name !== 'AbortError') setError('Could not create or share the PDF. Please try again.');
+      setNotice('Member ka WhatsApp chat direct open ho gaya hai aur PDF download ho gayi hai. Ab chat mein downloaded PDF attach karke Send karein.');
+    } catch {
+      setError('Could not create the PDF receipt. Please try again.');
     }
   }
 
