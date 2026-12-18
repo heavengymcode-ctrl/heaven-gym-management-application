@@ -125,7 +125,7 @@ export async function listOfflineReceiptMembers({ q = '', page = 1, limit = 10 }
   const term = String(q || '').trim().slice(0, 100);
   const filter = {};
   if (term) {
-    const escapedTerm = term.replace(/[.*+?^${}()|[\\]\\]/g, '\\const escapedTerm = term.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');');
+    const escapedTerm = escape(term);
     const rx = new RegExp(escapedTerm, 'i');
     filter.$or = [
       { full_name: rx },
