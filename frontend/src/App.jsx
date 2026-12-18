@@ -44,6 +44,7 @@ import AdminAdmissions from '@/pages/admin/AdminAdmissions';
 import AdminOfflineAdmissions from '@/pages/admin/AdminOfflineAdmissions';
 import AdminOfflineMembershipRenewals from '@/pages/admin/AdminOfflineMembershipRenewals';
 import AdminOfflineBodyMeasurements from '@/pages/admin/AdminOfflineBodyMeasurements';
+import AdminOfflineReceipts from '@/pages/admin/AdminOfflineReceipts';
 import AdminMembershipPlans from '@/pages/admin/AdminMembershipPlans';
 import AdminMemberships from '@/pages/admin/AdminMemberships';
 import AdminPayments from '@/pages/admin/AdminPayments';
@@ -121,6 +122,7 @@ export default function App() {
           <Route path="offline-admissions" element={<AdminOfflineAdmissions />} />
           <Route path="offline-membership-renewals" element={<AdminOfflineMembershipRenewals />} />
           <Route path="offline-body-measurements" element={<AdminOfflineBodyMeasurements />} />
+          <Route path="offline-receipts" element={<AdminOfflineReceipts />} />
           <Route path="membership-plans" element={<AdminMembershipPlans />} />
           <Route path="memberships" element={<AdminMemberships />} />
           <Route path="payments" element={<AdminPayments />} />
