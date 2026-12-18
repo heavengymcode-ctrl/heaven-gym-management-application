@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  Dumbbell, Menu, X, LayoutDashboard, Users, UserPlus, CreditCard, Ruler,
+  Dumbbell, Menu, X, LayoutDashboard, Users, UserPlus, CreditCard, Ruler, Receipt,
   Package, ShoppingCart, Bell, Settings, LogOut, ClipboardList, UserRound,
   PanelsTopLeft, ChevronDown, PanelLeftClose, PanelLeftOpen, Sparkles, RefreshCw,
 } from 'lucide-react';
@@ -21,6 +21,7 @@ const navItems = [
   { to: '/admin/offline-admissions', icon: UserPlus, label: 'Offline Admissions' },
   { to: '/admin/offline-membership-renewals', icon: RefreshCw, label: 'Offline Membership Renewal' },
   { to: '/admin/offline-body-measurements', icon: Ruler, label: 'Offline Body Measurements' },
+  { to: '/admin/offline-receipts', icon: Receipt, label: 'Offline Receipts' },
   { to: '/admin/users', icon: Users, label: 'Members' },
   { to: '/admin/membership-plans', icon: CreditCard, label: 'Plans' },
   { to: '/admin/memberships', icon: ClipboardList, label: 'Memberships' },
