@@ -95,14 +95,14 @@ export default function AdminOfflineBodyMeasurements() {
       { text: 'MONTHLY PROGRESS TRACKING', size: 8, color: [215, 230, 220] },
       { gap: 18 },
       { text: 'MEMBER DETAILS', size: 11, bold: true, color: [25, 55, 45] },
-      { text: \`Name: \${selected.full_name || 'N/A'}\`, size: 10 },
-      { text: \`Member ID: \${selected.member_id || 'N/A'}\`, size: 10 },
-      { text: \`Phone: \${selected.phone || 'N/A'}\`, size: 10 },
-      { text: \`Report month: \${month}\`, size: 10 },
-      { text: \`Measurement date: \${formatDate(record.measurement_date)}\`, size: 10 },
+      { text: `Name: ${selected.full_name || 'N/A'}`, size: 10 },
+      { text: `Member ID: ${selected.member_id || 'N/A'}`, size: 10 },
+      { text: `Phone: ${selected.phone || 'N/A'}`, size: 10 },
+      { text: `Report month: ${month}`, size: 10 },
+      { text: `Measurement date: ${formatDate(record.measurement_date)}`, size: 10 },
       { gap: 14 },
       { text: 'BODY MEASUREMENTS', size: 11, bold: true, color: [25, 55, 45] },
-      ...FIELDS.map(([key, label, unit]) => ({ text: \`\${label}: \${record[key] !== '' && record[key] != null ? \`\${record[key]} \${unit}\` : 'Not recorded'}\`, size: 10 })),
+      ...FIELDS.map(([key, label, unit]) => ({ text: `${label}: ${record[key] !== '' && record[key] != null ? `${record[key]} ${unit}` : 'Not recorded'}`, size: 10 })),
       { gap: 12 },
       { text: 'TRAINER NOTES', size: 11, bold: true, color: [25, 55, 45] },
       { text: record.notes || 'No additional notes.', size: 9 },
@@ -128,7 +128,7 @@ export default function AdminOfflineBodyMeasurements() {
         continue;
       }
       const color = (line.color || [45, 55, 50]).map((value) => (value / 255).toFixed(3)).join(' ');
-      commands.push(\`\${color} rg BT /\${line.bold ? 'F2' : 'F1'} \${line.size} Tf 58 \${y} Td (\${toPdfText(line.text)}) Tj ET\`);
+      commands.push(`${color} rg BT /${line.bold ? 'F2' : 'F1'} ${line.size} Tf 58 ${y} Td (${toPdfText(line.text)}) Tj ET`);
       y -= line.size >= 18 ? 30 : line.size >= 12 ? 20 : 17;
     }
 
@@ -144,25 +144,25 @@ export default function AdminOfflineBodyMeasurements() {
       '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>',
       '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
       '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
-      \`<< /Length \${streamLength} >>\nstream\n\${stream}\nendstream\`,
+      `<< /Length ${streamLength} >>\nstream\n${stream}\nendstream`,
     ];
 
     let pdf = '%PDF-1.4\n';
     const offsets = [0];
     objects.forEach((object, index) => {
       offsets.push(encoder.encode(pdf).length);
-      pdf += \`\${index + 1} 0 obj\n\${object}\nendobj\n\`;
+      pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
     });
     const xrefOffset = encoder.encode(pdf).length;
-    pdf += \`xref\n0 \${objects.length + 1}\n0000000000 65535 f \n\`;
+    pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
     offsets.slice(1).forEach((offset) => {
-      pdf += \`\${String(offset).padStart(10, '0')} 00000 n \n\`;
+      pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
     });
-    pdf += \`trailer\n<< /Size \${objects.length + 1} /Root 1 0 R >>\nstartxref\n\${xrefOffset}\n%%EOF\n\`;
+    pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
 
     const blob = new Blob([encoder.encode(pdf)], { type: 'application/pdf' });
     const safeName = String(selected.full_name || 'member').replace(/[^a-z0-9-_]/gi, '-');
-    const file = new File([blob], \`Heaven-Gym-\${safeName}-\${month.replace(/[^a-z0-9]/gi, '-')}-Measurement.pdf\`, { type: 'application/pdf' });
+    const file = new File([blob], `Heaven-Gym-${safeName}-${month.replace(/[^a-z0-9]/gi, '-')}-Measurement.pdf`, { type: 'application/pdf' });
     return { blob, file, phone };
   }
   function shareReceipt(record) {
