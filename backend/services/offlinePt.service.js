@@ -19,7 +19,7 @@ export async function createPt(d={},user){
  if(name.length>100)throw new ApiError(400,'Client name must be 100 characters or fewer');
  if(trainer.length>100)throw new ApiError(400,'Trainer name must be 100 characters or fewer');
  const email=String(d.email||'').trim().toLowerCase();
- if(email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))throw new ApiError(400,'Enter valid email');
+ if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new ApiError(400,'Enter valid email');
  const start=d.start_date?new Date(`${d.start_date}T00:00:00+05:30`):new Date();
  if(Number.isNaN(start.getTime()))throw new ApiError(400,'Select valid PT start date');
  const term=makeTerm(d,user,'initial',start);
