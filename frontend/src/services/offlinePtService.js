@@ -1,0 +1,2 @@
+import api from './apiClient';
+export const offlinePtService={list:(params={})=>api.get('/offline-pt',{params}).then(r=>r.data),get:id=>api.get(`/offline-pt/${id}`).then(r=>r.data),create:data=>api.post('/offline-pt',data).then(r=>r.data),renew:(id,data)=>api.post(`/offline-pt/${id}/renewals`,data).then(r=>r.data),collect:(id,termId,data)=>api.post(`/offline-pt/${id}/terms/${termId}/payments`,data).then(r=>r.data)};
