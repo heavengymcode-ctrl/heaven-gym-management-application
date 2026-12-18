@@ -1,5 +1,6 @@
 import OfflineAdmission from '../models/offlineAdmission.model.js';
 import OfflineMembership from '../models/offlineMembership.model.js';
+import { ApiError } from '../utils/errors.utils.js';
 
 const escape = (value) => String(value).replace(/[.*+?^$()|[\]\\]/g, '\\$&');
 
@@ -124,7 +125,7 @@ export async function listOfflineReceiptMembers({ q = '', page = 1, limit = 10 }
   const term = String(q || '').trim().slice(0, 100);
   const filter = {};
   if (term) {
-    const escapedTerm = term.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
+    const escapedTerm = term.replace(/[.*+?^${}()|[\\]\\]/g, '\\const escapedTerm = term.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');');
     const rx = new RegExp(escapedTerm, 'i');
     filter.$or = [
       { full_name: rx },
@@ -155,10 +156,7 @@ export async function listOfflineReceiptMembers({ q = '', page = 1, limit = 10 }
 
 export async function getOfflineMemberReceiptHistory(admissionId) {
   const admission = await OfflineAdmission.findById(admissionId).lean();
-  if (!admission) {
-    const { ApiError } = await import('../utils/errors.utils.js');
-    throw new ApiError(404, 'Offline member not found');
-  }
+  if (!admission) throw new ApiError(404, 'Offline member not found');
 
   const memberships = await OfflineMembership.find({ admission_id: admission._id })
     .populate('created_by', 'full_name')
