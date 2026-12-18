@@ -1,13 +1,13 @@
 import {Router} from 'express';
 import {listOfflineAdmissions,getOfflineAdmissionDetails,createOfflineAdmission,collectOfflineAdmissionPayment,updateOfflineAdmissionStartDate,activateOfflineAdmissionNow} from '../controllers/offlineAdmission.controller.js';
 import {listOfflineMembershipRenewals,getOfflineMembershipRenewalDetails,renewOfflineMembership,collectOfflineMembershipDue} from '../controllers/offlineMembership.controller.js';
-import {listOfflineReceipts} from '../controllers/offlineReceipt.controller.js';
+import {listOfflineReceipts,listOfflineReceiptMembers,getOfflineMemberReceiptHistory} from '../controllers/offlineReceipt.controller.js';
 import {adminMiddleware} from '../middlewares/admin.middleware.js';
 import {listMembers as listOfflineMeasurementMembers,listMeasurements as listOfflineMeasurements,createMeasurement as createOfflineMeasurement,updateMeasurement as updateOfflineMeasurement,deleteMeasurement as deleteOfflineMeasurement} from '../controllers/offlineBodyMeasurement.controller.js';
 const router=Router();
 router.use(adminMiddleware);
 router.get('/renewals',listOfflineMembershipRenewals);
-router.get('/receipts',listOfflineReceipts);
+router.get('/receipts/members',listOfflineReceiptMembers);\nrouter.get('/receipts/:admissionId',getOfflineMemberReceiptHistory);\nrouter.get('/receipts',listOfflineReceipts);
 router.get('/body-measurements/members',listOfflineMeasurementMembers);
 router.get('/:admissionId/body-measurements',listOfflineMeasurements);
 router.post('/:admissionId/body-measurements',createOfflineMeasurement);
