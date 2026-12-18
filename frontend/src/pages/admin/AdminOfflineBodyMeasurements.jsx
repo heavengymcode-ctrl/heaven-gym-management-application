@@ -90,61 +90,81 @@ export default function AdminOfflineBodyMeasurements() {
     const month = monthName(record.measurement_date);
     const phone = phoneDigits(selected.phone);
     const lines = [
-      { text: 'HEAVEN GYM', size: 22, bold: true, color: [25, 55, 45] },
-      { text: 'BODY MEASUREMENT REPORT', size: 12, bold: true, color: [65, 85, 75] },
-      { text: 'MONTHLY PROGRESS TRACKING', size: 8, color: [115, 125, 120] },
+      { text: 'HEAVEN GYM', size: 22, bold: true, color: [255, 255, 255] },
+      { text: 'BODY MEASUREMENT REPORT', size: 12, bold: true, color: [235, 245, 239] },
+      { text: 'MONTHLY PROGRESS TRACKING', size: 8, color: [215, 230, 220] },
+      { gap: 18 },
+      { text: 'MEMBER DETAILS', size: 11, bold: true, color: [25, 55, 45] },
+      { text: \`Name: \${selected.full_name || 'N/A'}\`, size: 10 },
+      { text: \`Member ID: \${selected.member_id || 'N/A'}\`, size: 10 },
+      { text: \`Phone: \${selected.phone || 'N/A'}\`, size: 10 },
+      { text: \`Report month: \${month}\`, size: 10 },
+      { text: \`Measurement date: \${formatDate(record.measurement_date)}\`, size: 10 },
+      { gap: 14 },
+      { text: 'BODY MEASUREMENTS', size: 11, bold: true, color: [25, 55, 45] },
+      ...FIELDS.map(([key, label, unit]) => ({ text: \`\${label}: \${record[key] !== '' && record[key] != null ? \`\${record[key]} \${unit}\` : 'Not recorded'}\`, size: 10 })),
       { gap: 12 },
-      { text: 'MEMBER DETAILS', size: 10, bold: true, color: [25, 55, 45] },
-      { text: `Name: ${selected.full_name || '—'}`, size: 10 },
-      { text: `Member ID: ${selected.member_id || '—'}`, size: 10 },
-      { text: `Phone: ${selected.phone || '—'}`, size: 10 },
-      { text: `Report month: ${month}`, size: 10 },
-      { text: `Measurement date: ${formatDate(record.measurement_date)}`, size: 10 },
-      { gap: 12 },
-      { text: 'BODY MEASUREMENTS', size: 10, bold: true, color: [25, 55, 45] },
-      ...FIELDS.map(([key, label, unit]) => ({ text: `${label}: ${record[key] ? `${record[key]} ${unit}` : 'Not recorded'}`, size: 10 })),
-      { gap: 10 },
-      { text: 'TRAINER NOTES', size: 10, bold: true, color: [25, 55, 45] },
+      { text: 'TRAINER NOTES', size: 11, bold: true, color: [25, 55, 45] },
       { text: record.notes || 'No additional notes.', size: 9 },
       { gap: 18 },
       { text: 'Thank you for being a part of Heaven Gym.', size: 10, bold: true, color: [25, 55, 45] },
-      { text: 'This report is prepared from the measurements recorded by the gym.', size: 8, color: [115, 125, 120] },
+      { text: 'This report is based on measurements recorded by the gym.', size: 8, color: [115, 125, 120] },
     ];
-    const esc = (value) => String(value).normalize('NFKD').replace(/[^\\x20-\\x7E]/g, '-').replace(/([\\\\()])/g, '\\\\$1');
-    const commands = ['0.96 0.97 0.95 rg 0 0 595 842 re f', '1 1 1 rg 38 38 519 766 re f', '0.10 0.22 0.18 rg 38 710 519 94 re f'];
+
+    const toPdfText = (value) => String(value)
+      .normalize('NFKD')
+      .replace(/[^\x20-\x7E]/g, '-')
+      .replace(/([\\()])/g, '\\$1');
+
+    const commands = [
+      '0.96 0.97 0.95 rg 0 0 595 842 re f',
+      '1 1 1 rg 38 38 519 766 re f',
+      '0.10 0.22 0.18 rg 38 710 519 94 re f',
+    ];
     let y = 775;
     for (const line of lines) {
-      if (line.gap) { y -= line.gap; continue; }
-      const color = (line.color || [45, 55, 50]).map((v) => (v / 255).toFixed(3)).join(' ');
-      commands.push(`${color} rg BT /${line.bold ? 'F2' : 'F1'} ${line.size} Tf 58 ${y} Td (${esc(line.text)}) Tj ET`);
+      if (line.gap) {
+        y -= line.gap;
+        continue;
+      }
+      const color = (line.color || [45, 55, 50]).map((value) => (value / 255).toFixed(3)).join(' ');
+      commands.push(\`\${color} rg BT /\${line.bold ? 'F2' : 'F1'} \${line.size} Tf 58 \${y} Td (\${toPdfText(line.text)}) Tj ET\`);
       y -= line.size >= 18 ? 30 : line.size >= 12 ? 20 : 17;
     }
+
     commands.push('0.10 0.22 0.18 RG 1 w 58 88 m 537 88 l S');
-    commands.push('0.45 0.50 0.47 rg BT /F1 8 Tf 58 70 Td (HEAVEN GYM  |  BODY MEASUREMENT RECORD) Tj ET');
-    const stream = commands.join('\\n');
+    commands.push('0.45 0.50 0.47 rg BT /F1 8 Tf 58 70 Td (HEAVEN GYM | BODY MEASUREMENT RECORD) Tj ET');
+
+    const encoder = new TextEncoder();
+    const stream = commands.join('\n');
+    const streamLength = encoder.encode(stream).length;
     const objects = [
       '<< /Type /Catalog /Pages 2 0 R >>',
       '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
       '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>',
       '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
       '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
-      `<< /Length ${new TextEncoder().encode(stream).length} >>\\nstream\\n${stream}\\nendstream`,
+      \`<< /Length \${streamLength} >>\nstream\n\${stream}\nendstream\`,
     ];
-    let pdf = '%PDF-1.4\\n';
+
+    let pdf = '%PDF-1.4\n';
     const offsets = [0];
     objects.forEach((object, index) => {
-      offsets.push(new TextEncoder().encode(pdf).length);
-      pdf += `${index + 1} 0 obj\\n${object}\\nendobj\\n`;
+      offsets.push(encoder.encode(pdf).length);
+      pdf += \`\${index + 1} 0 obj\n\${object}\nendobj\n\`;
     });
-    const xref = new TextEncoder().encode(pdf).length;
-    pdf += `xref\\n0 ${objects.length + 1}\\n0000000000 65535 f \\n`;
-    offsets.slice(1).forEach((offset) => { pdf += `${String(offset).padStart(10, '0')} 00000 n \\n`; });
-    pdf += `trailer\\n<< /Size ${objects.length + 1} /Root 1 0 R >>\\nstartxref\\n${xref}\\n%%EOF`;
-    const blob = new Blob([pdf], { type: 'application/pdf' });
-    const safeName = String(selected.full_name || 'member').replace(/[^a-z0-9-_]/gi, '-');
-    return { blob, file: new File([blob], `Heaven-Gym-${safeName}-${month.replace(/[^a-z0-9]/gi, '-')}-Measurement.pdf`, { type: 'application/pdf' }), phone };
-  }
+    const xrefOffset = encoder.encode(pdf).length;
+    pdf += \`xref\n0 \${objects.length + 1}\n0000000000 65535 f \n\`;
+    offsets.slice(1).forEach((offset) => {
+      pdf += \`\${String(offset).padStart(10, '0')} 00000 n \n\`;
+    });
+    pdf += \`trailer\n<< /Size \${objects.length + 1} /Root 1 0 R >>\nstartxref\n\${xrefOffset}\n%%EOF\n\`;
 
+    const blob = new Blob([encoder.encode(pdf)], { type: 'application/pdf' });
+    const safeName = String(selected.full_name || 'member').replace(/[^a-z0-9-_]/gi, '-');
+    const file = new File([blob], \`Heaven-Gym-\${safeName}-\${month.replace(/[^a-z0-9]/gi, '-')}-Measurement.pdf\`, { type: 'application/pdf' });
+    return { blob, file, phone };
+  }
   function shareReceipt(record) {
     try {
       const { blob, file, phone } = createReceiptPdf(record);
