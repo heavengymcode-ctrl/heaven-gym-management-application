@@ -7,7 +7,9 @@ import {listMembers as listOfflineMeasurementMembers,listMeasurements as listOff
 const router=Router();
 router.use(adminMiddleware);
 router.get('/renewals',listOfflineMembershipRenewals);
-router.get('/receipts/members',listOfflineReceiptMembers);\nrouter.get('/receipts/:admissionId',getOfflineMemberReceiptHistory);\nrouter.get('/receipts',listOfflineReceipts);
+router.get('/receipts/members',listOfflineReceiptMembers);
+router.get('/receipts/:admissionId',getOfflineMemberReceiptHistory);
+router.get('/receipts',listOfflineReceipts);
 router.get('/body-measurements/members',listOfflineMeasurementMembers);
 router.get('/:admissionId/body-measurements',listOfflineMeasurements);
 router.post('/:admissionId/body-measurements',createOfflineMeasurement);
