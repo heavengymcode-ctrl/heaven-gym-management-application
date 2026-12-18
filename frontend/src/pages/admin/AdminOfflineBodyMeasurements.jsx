@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Search, Ruler, Plus, Pencil, Trash2, MessageCircle, ChevronLeft, ChevronRight, X, ArrowLeft } from 'lucide-react';
+import { Search, Plus, Pencil, Trash2, MessageCircle, ChevronLeft, ChevronRight, X, ArrowLeft } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import Badge from '@/components/ui/Badge';
 import EmptyState from '@/components/ui/EmptyState';
 import { offlineBodyMeasurementService } from '@/services/offlineBodyMeasurementService';
-import { formatCurrency, formatDate } from '@/utils/formatters';
+import { formatDate } from '@/utils/formatters';
 
 const EMPTY = { age: '', height: '', weight: '', stomach: '', chest: '', biceps: '', back: '', legs: '', body_fat: '', muscle_mass: '', notes: '', measurement_date: '' };
 const FIELDS = [
@@ -34,18 +34,18 @@ export default function AdminOfflineBodyMeasurements() {
     finally { setLoadingMembers(false); }
   }, [search, memberPage, memberLimit]);
 
-  const loadRecords = useCallback(async (admissionId = selected?._id, page = recordPage) => {
+  const loadRecords = useCallback(async (admissionId, page = 1) => {
     if (!admissionId) return;
     setLoadingRecords(true); setError('');
     try {
       const data = await offlineBodyMeasurementService.list(admissionId, { page, limit: recordLimit });
-      setSelected(data.member || selected); setRecords(data.rows || []); setRecordTotal(data.total || 0); setRecordPages(Math.max(1, data.pages || 1)); setRecordPage(page);
+      setSelected(data.member); setRecords(data.rows || []); setRecordTotal(data.total || 0); setRecordPages(Math.max(1, data.pages || 1)); setRecordPage(page);
     } catch (e) { setError(e?.response?.data?.error || 'Could not load measurement history'); }
     finally { setLoadingRecords(false); }
-  }, [selected, recordPage, recordLimit]);
+  }, [recordLimit]);
 
   useEffect(() => { const timer = setTimeout(loadMembers, 250); return () => clearTimeout(timer); }, [loadMembers]);
-  useEffect(() => { if (selected?._id) loadRecords(selected._id, 1); }, [recordLimit]);
+  useEffect(() => { if (selected?._id) loadRecords(selected._id, 1); }, [selected?._id, recordLimit, loadRecords]);
 
   const groups = useMemo(() => {
     const grouped = new Map();
