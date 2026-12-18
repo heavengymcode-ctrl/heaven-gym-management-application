@@ -4,6 +4,7 @@ import OfflineAdmission from '../models/offlineAdmission.model.js';
 import OfflineMembership from '../models/offlineMembership.model.js';
 import GymAdmission from '../models/gymAdmission.model.js';
 import MembershipPlan from '../models/membershipPlan.model.js';
+import OfflineBodyMeasurement from '../models/offlineBodyMeasurement.model.js';
 import {generateMemberId} from '../utils/generators.utils.js';
 import {ApiError} from '../utils/errors.utils.js';
 const phoneOk=v=>/^(?:\+91)?[6-9]\d{9}$/.test(String(v||'').replace(/[\s-]/g,''));
@@ -24,20 +25,38 @@ export async function getOfflineAdmissionDetails(id){
  const now=new Date();return {...row,effective_status:row.status==='inactive'?'inactive':new Date(row.start_date)>now?'scheduled':new Date(row.end_date)<now?'expired':'active'};
 }
 export async function createOfflineAdmission(d={},createdBy){
- const name=String(d.full_name||'').trim(),phone=String(d.phone||'').replace(/[\s-]/g,''),email=String(d.email||'').trim().toLowerCase(),address=String(d.address||'').trim(),ec=String(d.emergency_contact_name||'').trim(),ep=String(d.emergency_contact_phone||'').replace(/[\s-]/g,''),notes=String(d.notes||'').trim();
+ const name=String(d.full_name||'').trim(),phone=String(d.phone||'').replace(/[\s-]/g,''),email=String(d.email||'').trim().toLowerCase(),address=String(d.address||'').trim(),notes=String(d.notes||'').trim();
  if(name.length<2||name.length>100||!/^[\p{L}][\p{L}\p{N} .'-]*$/u.test(name))throw new ApiError(400,'Enter a valid full name');
  if(!phoneOk(phone))throw new ApiError(400,'Enter a valid Indian mobile number');
  if(email&&(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))throw new ApiError(400,'Enter a valid email address');
  if(address.length>1000)throw new ApiError(400,'Address cannot exceed 1000 characters');
  if(d.is_18_plus!==true)throw new ApiError(400,'Offline admission is only available for members aged 18 or above');
- if(Boolean(ec)!==Boolean(ep))throw new ApiError(400,'Provide both emergency contact details or leave both empty');
- if(ec&&(ec.length<2||ec.length>100||!/^[\p{L}][\p{L}\p{N} .'-]*$/u.test(ec)))throw new ApiError(400,'Emergency contact name is invalid');
- if(ep&&!phoneOk(ep))throw new ApiError(400,'Emergency contact phone is invalid');
  if(notes.length>2000)throw new ApiError(400,'Notes cannot exceed 2000 characters');
  if(!mongoose.isValidObjectId(d.plan_id))throw new ApiError(400,'Select a membership plan');
  const plan=await MembershipPlan.findOne({_id:d.plan_id,is_active:true});if(!plan)throw new ApiError(404,'Selected plan is not active');
  const now=new Date();if(plan.is_offer&&((plan.offer_start_date&&new Date(plan.offer_start_date)>now)||(plan.offer_end_date&&new Date(plan.offer_end_date)<now)))throw new ApiError(400,'Selected offer is not currently available');
  const startInput=String(d.start_date||'').trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(startInput))throw new ApiError(400,'Select a valid membership start date');const start=new Date(`${startInput}T00:00:00+05:30`);if(Number.isNaN(start.getTime())||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(start)!==startInput)throw new ApiError(400,'Select a valid membership start date');
+ const measurementInput=d.measurement&&typeof d.measurement==='object'?d.measurement:null;
+ const measurementFields=['age','height','weight','stomach','chest','biceps','back','legs','body_fat','muscle_mass'];
+ const measurementLimits={age:120,height:300,weight:500,stomach:300,chest:300,biceps:150,back:300,legs:300,body_fat:100,muscle_mass:500};
+ let measurementPayload=null;
+ if(measurementInput){
+  const hasValues=measurementFields.some(field=>String(measurementInput[field]??'').trim()!=='');
+  if(hasValues){
+   const measurementDate=measurementInput.measurement_date?new Date(measurementInput.measurement_date):now;
+   if(Number.isNaN(measurementDate.getTime()))throw new ApiError(400,'Select a valid body measurement date');
+   const today=new Date();today.setHours(23,59,59,999);
+   if(measurementDate>today)throw new ApiError(400,'Body measurement date cannot be in the future');
+   measurementPayload={measurement_date:measurementDate,notes:String(measurementInput.notes||'').trim()};
+   if(measurementPayload.notes.length>2000)throw new ApiError(400,'Measurement notes cannot exceed 2000 characters');
+   for(const field of measurementFields){
+    const raw=measurementInput[field],value=raw===''||raw==null||raw===undefined?0:Number(raw);
+    if(!Number.isFinite(value)||value<0||value>measurementLimits[field]||(field==='age'&&!Number.isInteger(value)))throw new ApiError(400,`Invalid body measurement value: ${field.replaceAll('_',' ')}`);
+    measurementPayload[field]=value;
+   }
+   if(!measurementFields.some(field=>measurementPayload[field]>0))measurementPayload=null;
+  }
+ }
  const discount=d.discount_amount===''||d.discount_amount==null?0:Number(d.discount_amount);if(!Number.isFinite(discount)||discount<0||discount>Number(plan.price)||Math.round(discount*100)!==discount*100)throw new ApiError(400,'Discount must be between ₹0 and plan price with up to 2 decimal places');
  const finalAmount=Number((Number(plan.price)-discount).toFixed(2));
  const advance=d.advance_paid===''||d.advance_paid==null?0:Number(d.advance_paid);if(!Number.isFinite(advance)||advance<0||advance>finalAmount||Math.round(advance*100)!==advance*100)throw new ApiError(400,'Advance must be between ₹0 and final membership amount after discount');
@@ -46,8 +65,12 @@ export async function createOfflineAdmission(d={},createdBy){
  if(!member_id)throw new ApiError(500,'Could not generate unique member ID');
  const due=Number((finalAmount-advance).toFixed(2)),end=new Date(start);end.setUTCDate(end.getUTCDate()+Number(plan.duration_days));const membershipStatus=start>now?'scheduled':end<now?'expired':'active';
  const paymentHistory=advance>0?[{receipt_no:receiptNo(),type:'admission_advance',amount:advance,method,received_at:now,received_by:createdBy,note:'Advance received during admission'}]:[];
- const admission=await OfflineAdmission.create({member_id,full_name:name,phone,email,address,is_18_plus:true,emergency_contact_name:ec,emergency_contact_phone:ep,notes,plan_id:plan._id,plan_name_snapshot:plan.name,plan_price_snapshot:Number(plan.price),discount_amount:discount,final_amount:finalAmount,duration_days:Number(plan.duration_days),advance_paid:advance,total_paid:advance,amount_due:due,payment_method:advance>0?method:'cash',payment_status:due===0?'paid':advance>0?'partial':'due',payment_history:paymentHistory,admission_date:now,start_date:start,end_date:end,status:membershipStatus,created_by:createdBy});
+ const admission=await OfflineAdmission.create({member_id,full_name:name,phone,email,address,is_18_plus:true,emergency_contact_name:'',emergency_contact_phone:'',notes,plan_id:plan._id,plan_name_snapshot:plan.name,plan_price_snapshot:Number(plan.price),discount_amount:discount,final_amount:finalAmount,duration_days:Number(plan.duration_days),advance_paid:advance,total_paid:advance,amount_due:due,payment_method:advance>0?method:'cash',payment_status:due===0?'paid':advance>0?'partial':'due',payment_history:paymentHistory,admission_date:now,start_date:start,end_date:end,status:membershipStatus,created_by:createdBy});
  await OfflineMembership.create({admission_id:admission._id,member_id,plan_id:plan._id,plan_name_snapshot:plan.name,plan_price_snapshot:Number(plan.price),discount_amount:discount,final_amount:finalAmount,duration_days:Number(plan.duration_days),membership_type:'initial',start_date:start,end_date:end,advance_paid:advance,total_paid:advance,amount_due:due,payment_status:due===0?'paid':advance>0?'partial':'due',payment_method:advance>0?method:'cash',payment_history:paymentHistory,status:membershipStatus,created_by:createdBy});
+ if(measurementPayload){
+  try{await OfflineBodyMeasurement.create({offline_admission_id:admission._id,created_by:createdBy,...measurementPayload});}
+  catch(error){await Promise.all([OfflineMembership.deleteOne({admission_id:admission._id}),OfflineAdmission.deleteOne({_id:admission._id})]);throw error;}
+ }
  return admission;
 }
 export async function updateOfflineAdmissionStartDate(id,d={},updatedBy){
