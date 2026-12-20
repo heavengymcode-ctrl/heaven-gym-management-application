@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import DietPlan from '../models/dietPlan.model.js';
 import { ApiError } from '../utils/errors.utils.js';
 
-const slugify = value => String(value || '').trim().toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const slugify = value => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const asBool = value => value === true || value === 'true';
 const types = ['balanced', 'vegetarian', 'non_vegetarian', 'vegan', 'other'];
 
