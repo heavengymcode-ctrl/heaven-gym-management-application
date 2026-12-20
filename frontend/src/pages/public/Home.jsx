@@ -56,6 +56,7 @@ export default function Home() {
 
   const [gymSettings, setGymSettings] = useState(null);
   const [equipmentList, setEquipmentList] = useState([]);
+  const [dietPlans, setDietPlans] = useState([]);
   const homeRef = useRef(null);
   const heroRef = useRef(null);
 
@@ -69,6 +70,8 @@ export default function Home() {
     let active = true;
     dispatch(fetchMembershipPlans());
     dispatch(fetchProducts());
+
+    api.get('/diet-plans').then(({ data }) => { if (active) setDietPlans(Array.isArray(data) ? data.slice(0, 3) : []); }).catch(() => {});
 
     gymEquipmentService
       .getPublic({ limit: 4 })
@@ -1161,7 +1164,34 @@ export default function Home() {
       </section>
 
       {/* =========================================================================
-          SECTION 18 — START YOUR FITNESS JOURNEY HERE
+          SECTION 18 — DIET PLANS
+          ========================================================================= */}
+      <section className="relative border-t border-white/10 bg-[#080a0f] py-20 sm:py-28">
+        <div className="mx-auto max-w-7xl px-5 lg:px-8">
+          <ScrollReveal animation="fade-up">
+            <div className="mb-10 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+              <div className="max-w-2xl">
+                <span className="text-xs font-mono font-bold uppercase tracking-[0.2em] text-emerald-400">Nutrition resources</span>
+                <h2 className="mt-3 font-display text-2xl font-black text-white sm:text-4xl">DIET PLANS.</h2>
+                <p className="mt-3 text-sm leading-relaxed text-surface-400">Explore general meal guides published by Heaven Gym. Preview each plan before saving it as a PDF.</p>
+              </div>
+              <Link to="/diet-plans" className="inline-flex items-center gap-2 self-start rounded-full border border-white/15 px-5 py-3 text-xs font-mono font-bold uppercase tracking-wider text-white transition hover:border-emerald-400 hover:text-emerald-300 sm:self-auto">
+                View all diet plans <ChevronRight size={16}/>
+              </Link>
+            </div>
+          </ScrollReveal>
+          {dietPlans.length ? <div className="grid gap-5 md:grid-cols-3">{dietPlans.map(plan => (
+            <article key={plan._id} className="overflow-hidden rounded-2xl border border-white/10 bg-[#11141c]">
+              <div className="aspect-[16/10] bg-white/5">{plan.cover_image?.url ? <img src={plan.cover_image.url} alt={plan.title} loading="lazy" className="h-full w-full object-cover"/> : <div className="flex h-full items-center justify-center text-emerald-400"><Leaf size={38}/></div>}</div>
+              <div className="p-5"><p className="text-[10px] font-mono uppercase tracking-wider text-emerald-400">{String(plan.diet_type || 'balanced').replaceAll('_',' ')}</p><h3 className="mt-2 text-lg font-bold text-white">{plan.title}</h3><p className="mt-2 line-clamp-2 text-sm text-surface-400">{plan.description}</p><Link to={`/diet-plans/${plan.slug}`} className="mt-4 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300 hover:text-amber-200">Preview plan <ArrowRight size={14}/></Link></div>
+            </article>
+          ))}</div> : <div className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-sm text-surface-500">New diet plans will appear here when published.</div>}
+          <p className="mt-6 text-xs text-surface-500">General educational information only. For individual dietary needs, consult a qualified professional.</p>
+        </div>
+      </section>
+
+      {/* =========================================================================
+          SECTION 19 — START YOUR FITNESS JOURNEY HERE
           ========================================================================= */}
       <section className="relative py-24 sm:py-32 bg-gradient-to-b from-[#06070a] via-brand-950/20 to-[#06070a] border-t border-white/10">
         <div className="mx-auto max-w-5xl px-5 lg:px-8 text-center">
