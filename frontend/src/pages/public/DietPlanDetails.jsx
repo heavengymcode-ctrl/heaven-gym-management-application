@@ -9,24 +9,40 @@ const createDietPlanPdf = async (plan) => {
   const pageWidth = 1240;
   const pageHeight = 1754;
   const margin = 88;
+  const contentWidth = pageWidth - margin * 2;
   const pages = [];
   let canvas;
   let ctx;
   let y;
 
-  const startPage = () => {
+  const roundedRect = (x, top, width, height, radius, fill) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.roundRect(x, top, width, height, radius);
+    ctx.fill();
+  };
+
+  const startPage = (continued = false) => {
     canvas = document.createElement('canvas');
     canvas.width = pageWidth;
     canvas.height = pageHeight;
     ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#f7f8f5';
     ctx.fillRect(0, 0, pageWidth, pageHeight);
-    y = 105;
+    ctx.fillStyle = '#173d32';
+    ctx.fillRect(0, 0, pageWidth, 22);
+    y = 100;
+    if (continued) {
+      ctx.font = 'bold 20px Arial';
+      ctx.fillStyle = '#537166';
+      ctx.fillText('DIET PLAN  /  ' + String(plan.title || '').toUpperCase(), margin, y);
+      y += 62;
+    }
     pages.push(canvas);
   };
 
   const ensureSpace = (height) => {
-    if (y + height > pageHeight - 100) startPage();
+    if (y + height > pageHeight - 125) startPage(true);
   };
 
   const drawWrapped = (value, x, maxWidth, font, color, lineHeight) => {
@@ -53,13 +69,30 @@ const createDietPlanPdf = async (plan) => {
   };
 
   startPage();
-  ctx.fillStyle = '#b7791f';
-  ctx.fillRect(margin, y, 74, 8);
-  y += 55;
-  drawWrapped(labels[plan.diet_type] || 'Diet guide', margin, pageWidth - margin * 2, 'bold 25px Arial', '#9a6700', 36);
-  drawWrapped(plan.title, margin, pageWidth - margin * 2, 'bold 54px Arial', '#111827', 66);
-  drawWrapped(plan.duration_days + ' day guide  |  ' + (plan.meals || []).length + ' meals', margin, pageWidth - margin * 2, '24px Arial', '#4b5563', 34);
-  y += 24;
+  roundedRect(margin, y, contentWidth, 390, 30, '#173d32');
+  ctx.fillStyle = '#d8b66a';
+  ctx.fillRect(margin + 42, y + 42, 76, 7);
+  ctx.font = 'bold 22px Arial';
+  ctx.fillStyle = '#e8d6a8';
+  ctx.fillText((labels[plan.diet_type] || 'DIET GUIDE').toUpperCase(), margin + 42, y + 100);
+  ctx.font = 'bold 58px Arial';
+  ctx.fillStyle = '#ffffff';
+  const titleWords = String(plan.title || 'Diet Plan').split(/\s+/);
+  let titleLine = '';
+  let titleY = y + 190;
+  for (const word of titleWords) {
+    const candidate = titleLine ? titleLine + ' ' + word : word;
+    if (ctx.measureText(candidate).width > contentWidth - 84) {
+      ctx.fillText(titleLine, margin + 42, titleY);
+      titleY += 72;
+      titleLine = word;
+    } else titleLine = candidate;
+  }
+  if (titleLine) ctx.fillText(titleLine, margin + 42, titleY);
+  ctx.font = '24px Arial';
+  ctx.fillStyle = '#dce8e1';
+  ctx.fillText((plan.duration_days || '') + ' DAYS     •     ' + (plan.meals || []).length + ' MEALS', margin + 42, y + 330);
+  y += 435;
 
   if (plan.cover_image?.url) {
     try {
@@ -70,62 +103,110 @@ const createDietPlanPdf = async (plan) => {
         cover.onload = resolve;
         cover.onerror = reject;
       });
-      const maxHeight = 360;
-      const ratio = Math.min((pageWidth - margin * 2) / cover.width, maxHeight / cover.height);
+      const maxHeight = 330;
+      const ratio = Math.min(contentWidth / cover.width, maxHeight / cover.height);
       const width = cover.width * ratio;
       const height = cover.height * ratio;
       ensureSpace(height + 35);
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(margin, y, width, height, 22);
+      ctx.clip();
       ctx.drawImage(cover, margin, y, width, height);
-      y += height + 35;
+      ctx.restore();
+      y += height + 38;
     } catch {
-      // Continue the PDF without the optional cover image if it cannot be loaded.
+      // Cover image is optional; keep generating the rest of the PDF.
     }
   }
 
-  drawWrapped(plan.description, margin, pageWidth - margin * 2, '25px Arial', '#374151', 38);
-  y += 30;
+  ctx.font = 'bold 25px Arial';
+  ctx.fillStyle = '#173d32';
+  ctx.fillText('OVERVIEW', margin, y);
+  y += 22;
+  ctx.fillStyle = '#d8b66a';
+  ctx.fillRect(margin, y, 54, 5);
+  y += 38;
+  drawWrapped(plan.description, margin, contentWidth, '24px Arial', '#45534c', 38);
+  y += 34;
 
   for (const meal of plan.meals || []) {
     const foods = meal.foods || [];
-    ensureSpace(100);
-    ctx.fillStyle = '#f3f4f6';
-    ctx.fillRect(margin, y - 35, pageWidth - margin * 2, 64);
-    drawWrapped(meal.name || 'Meal', margin + 20, pageWidth - margin * 2 - 40, 'bold 29px Arial', '#111827', 38);
-    if (meal.time) drawWrapped(meal.time, margin + 20, pageWidth - margin * 2 - 40, '20px Arial', '#9a6700', 28);
-    y += 8;
-    for (const food of foods) {
-      drawWrapped('• ' + food, margin + 28, pageWidth - margin * 2 - 56, '23px Arial', '#374151', 35);
+    const cardTop = y;
+    ensureSpace(150);
+    const actualTop = y;
+    roundedRect(margin, actualTop, contentWidth, 76, 18, '#e8eee9');
+    ctx.fillStyle = '#173d32';
+    ctx.fillRect(margin, actualTop + 16, 7, 44);
+    ctx.font = 'bold 30px Arial';
+    ctx.fillStyle = '#183b30';
+    ctx.fillText(String(meal.name || 'Meal'), margin + 28, actualTop + 48);
+    if (meal.time) {
+      ctx.font = 'bold 19px Arial';
+      ctx.fillStyle = '#967333';
+      const timeWidth = ctx.measureText(meal.time).width;
+      ctx.fillText(meal.time, pageWidth - margin - timeWidth - 26, actualTop + 46);
     }
-    if (meal.notes) drawWrapped(meal.notes, margin + 28, pageWidth - margin * 2 - 56, '20px Arial', '#6b7280', 30);
-    y += 24;
+    y = actualTop + 104;
+    for (const food of foods) {
+      drawWrapped('•  ' + food, margin + 30, contentWidth - 60, '23px Arial', '#34443c', 36);
+    }
+    if (meal.notes) {
+      y += 5;
+      drawWrapped(meal.notes, margin + 30, contentWidth - 60, '19px Arial', '#718078', 29);
+    }
+    y += 26;
+    if (y === cardTop) y += 26;
   }
 
   if (plan.additional_notes) {
-    y += 10;
-    drawWrapped('Additional notes', margin, pageWidth - margin * 2, 'bold 27px Arial', '#111827', 38);
-    drawWrapped(plan.additional_notes, margin, pageWidth - margin * 2, '23px Arial', '#374151', 35);
-  }
-  y += 35;
-  ensureSpace(130);
-  ctx.strokeStyle = '#d1d5db';
-  ctx.beginPath();
-  ctx.moveTo(margin, y);
-  ctx.lineTo(pageWidth - margin, y);
-  ctx.stroke();
-  y += 35;
-  drawWrapped('Health information: This is a general educational guide, not a personalised medical diet or a substitute for advice from a qualified dietitian or healthcare professional. Individual needs, allergies and medical conditions vary.', margin, pageWidth - margin * 2, '18px Arial', '#6b7280', 27);
-  if (plan.reviewed_by) {
+    ensureSpace(115);
     y += 12;
-    drawWrapped('Reviewed by: ' + plan.reviewed_by, margin, pageWidth - margin * 2, '18px Arial', '#6b7280', 27);
+    roundedRect(margin, y, contentWidth, 12, 6, '#d8b66a');
+    y += 52;
+    ctx.font = 'bold 25px Arial';
+    ctx.fillStyle = '#173d32';
+    ctx.fillText('ADDITIONAL NOTES', margin, y);
+    y += 42;
+    drawWrapped(plan.additional_notes, margin, contentWidth, '22px Arial', '#45534c', 36);
   }
 
-  const jpegPages = await Promise.all(pages.map((page) => new Promise((resolve) => page.toBlob((blob) => resolve(blob), 'image/jpeg', 0.92))));
+  if (plan.reviewed_by) {
+    ensureSpace(70);
+    y += 25;
+    ctx.strokeStyle = '#d9dfda';
+    ctx.beginPath();
+    ctx.moveTo(margin, y);
+    ctx.lineTo(pageWidth - margin, y);
+    ctx.stroke();
+    y += 42;
+    ctx.font = '19px Arial';
+    ctx.fillStyle = '#718078';
+    ctx.fillText('Reviewed by: ' + plan.reviewed_by, margin, y);
+  }
+
+  pages.forEach((page, index) => {
+    const pageCtx = page.getContext('2d');
+    pageCtx.strokeStyle = '#e0e5e0';
+    pageCtx.beginPath();
+    pageCtx.moveTo(margin, pageHeight - 82);
+    pageCtx.lineTo(pageWidth - margin, pageHeight - 82);
+    pageCtx.stroke();
+    pageCtx.font = '18px Arial';
+    pageCtx.fillStyle = '#718078';
+    pageCtx.fillText('HEALTH & WELLNESS  •  DIET PLAN', margin, pageHeight - 48);
+    const pageLabel = (index + 1) + ' / ' + pages.length;
+    pageCtx.fillText(pageLabel, pageWidth - margin - pageCtx.measureText(pageLabel).width, pageHeight - 48);
+  });
+
+  const jpegPages = await Promise.all(pages.map((page) => new Promise((resolve, reject) => {
+    page.toBlob((blob) => blob ? resolve(blob) : reject(new Error('PDF page image could not be created')), 'image/jpeg', 0.94);
+  })));
   const images = await Promise.all(jpegPages.map(async (blob) => new Uint8Array(await blob.arrayBuffer())));
   const encoder = new TextEncoder();
   const chunks = [];
   let byteLength = 0;
-  // A PDF reader requires the file header before the first indirect object.
-  const header = new TextEncoder().encode('%PDF-1.4\n');
+  const header = encoder.encode('%PDF-1.4\n');
   chunks.push(header);
   byteLength += header.length;
   const offsets = [0];
@@ -138,10 +219,9 @@ const createDietPlanPdf = async (plan) => {
     offsets[id] = byteLength;
     append(id + ' 0 obj\n' + body + '\nendobj\n');
   };
-  const pageCount = images.length;
   const pageIds = images.map((_, i) => 3 + i * 3);
   addObject(1, '<< /Type /Catalog /Pages 2 0 R >>');
-  addObject(2, '<< /Type /Pages /Kids [' + pageIds.map((id) => id + ' 0 R').join(' ') + '] /Count ' + pageCount + ' >>');
+  addObject(2, '<< /Type /Pages /Kids [' + pageIds.map((id) => id + ' 0 R').join(' ') + '] /Count ' + pageIds.length + ' >>');
 
   images.forEach((imageBytes, i) => {
     const pageId = pageIds[i];
@@ -157,11 +237,11 @@ const createDietPlanPdf = async (plan) => {
   });
 
   const xrefOffset = byteLength;
-  append('xref\n0 ' + (pageIds[pageCount - 1] + 3) + '\n0000000000 65535 f \n');
-  for (let id = 1; id <= pageIds[pageCount - 1] + 2; id++) {
+  append('xref\n0 ' + (pageIds[pageIds.length - 1] + 3) + '\n0000000000 65535 f \n');
+  for (let id = 1; id <= pageIds[pageIds.length - 1] + 2; id++) {
     append(String(offsets[id]).padStart(10, '0') + ' 00000 n \n');
   }
-  append('trailer\n<< /Size ' + (pageIds[pageCount - 1] + 3) + ' /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF');
+  append('trailer\n<< /Size ' + (pageIds[pageIds.length - 1] + 3) + ' /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF');
   const pdfBytes = new Uint8Array(byteLength);
   let cursor = 0;
   for (const chunk of chunks) {
@@ -176,10 +256,8 @@ const createDietPlanPdf = async (plan) => {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  // Keep the object URL alive briefly so the browser can start the download.
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-
 export default function DietPlanDetails() {
   const { slug } = useParams();
   const [plan, setPlan] = useState(null);
