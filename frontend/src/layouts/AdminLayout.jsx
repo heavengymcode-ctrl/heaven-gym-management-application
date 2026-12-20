@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Dumbbell, Menu, X, LayoutDashboard, Users, UserPlus, CreditCard, Ruler, Receipt,
-  Package, ShoppingCart, Bell, Settings, LogOut, ClipboardList, UserRound,
+  Package, ShoppingCart, Bell, Settings, LogOut, ClipboardList, UserRound, Salad,
   PanelsTopLeft, ChevronDown, PanelLeftClose, PanelLeftOpen, Sparkles, RefreshCw,
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -24,6 +24,7 @@ const navItems = [
   { to: '/admin/offline-receipts', icon: Receipt, label: 'Offline Receipts' },
   { to: '/admin/offline-pt-admissions', icon: UserPlus, label: 'Offline PT Admission' },
   { to: '/admin/offline-pt-renewals', icon: RefreshCw, label: 'Offline PT Membership Renewal' },
+  { to: '/admin/diet-plans', icon: Salad, label: 'Diet Plans' },
   { to: '/admin/users', icon: Users, label: 'Members' },
   { to: '/admin/membership-plans', icon: CreditCard, label: 'Plans' },
   { to: '/admin/memberships', icon: ClipboardList, label: 'Memberships' },
