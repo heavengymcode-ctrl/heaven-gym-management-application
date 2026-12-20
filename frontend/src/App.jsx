@@ -46,6 +46,9 @@ import AdminOfflineMembershipRenewals from '@/pages/admin/AdminOfflineMembership
 import AdminOfflineBodyMeasurements from '@/pages/admin/AdminOfflineBodyMeasurements';
 import AdminOfflineReceipts from '@/pages/admin/AdminOfflineReceipts';
 import AdminOfflinePt from '@/pages/admin/AdminOfflinePt';
+import AdminDietPlans from '@/pages/admin/AdminDietPlans';
+import DietPlans from '@/pages/public/DietPlans';
+import DietPlanDetails from '@/pages/public/DietPlanDetails';
 import AdminMembershipPlans from '@/pages/admin/AdminMembershipPlans';
 import AdminMemberships from '@/pages/admin/AdminMemberships';
 import AdminPayments from '@/pages/admin/AdminPayments';
@@ -80,6 +83,8 @@ export default function App() {
           <Route path="/facilities" element={<Facilities />} />
           <Route path="/transformations" element={<Transformations />} />
           <Route path="/membership" element={<Membership />} />
+          <Route path="/diet-plans" element={<DietPlans />} />
+          <Route path="/diet-plans/:slug" element={<DietPlanDetails />} />
           <Route path="/store" element={<Store />} />
           <Route path="/supplements" element={<Navigate to="/store" replace />} />
           <Route path="/contact" element={<Contact />} />
@@ -126,6 +131,7 @@ export default function App() {
           <Route path="offline-receipts" element={<AdminOfflineReceipts />} />
           <Route path="offline-pt-admissions" element={<AdminOfflinePt mode="admission" />} />
           <Route path="offline-pt-renewals" element={<AdminOfflinePt mode="renewal" />} />
+          <Route path="diet-plans" element={<AdminDietPlans />} />
           <Route path="membership-plans" element={<AdminMembershipPlans />} />
           <Route path="memberships" element={<AdminMemberships />} />
           <Route path="payments" element={<AdminPayments />} />
