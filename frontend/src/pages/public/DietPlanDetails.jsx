@@ -125,7 +125,7 @@ const createDietPlanPdf = async (plan) => {
   const chunks = [];
   let byteLength = 0;
   // A PDF reader requires the file header before the first indirect object.
-  const header = new TextEncoder().encode('%PDF-1.4\\n');
+  const header = new TextEncoder().encode('%PDF-1.4\n');
   chunks.push(header);
   byteLength += header.length;
   const offsets = [0];
