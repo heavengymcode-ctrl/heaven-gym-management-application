@@ -124,6 +124,10 @@ const createDietPlanPdf = async (plan) => {
   const encoder = new TextEncoder();
   const chunks = [];
   let byteLength = 0;
+  // A PDF reader requires the file header before the first indirect object.
+  const header = new TextEncoder().encode('%PDF-1.4\\n');
+  chunks.push(header);
+  byteLength += header.length;
   const offsets = [0];
   const append = (chunk) => {
     const bytes = typeof chunk === 'string' ? encoder.encode(chunk) : chunk;
@@ -172,7 +176,8 @@ const createDietPlanPdf = async (plan) => {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(url);
+  // Keep the object URL alive briefly so the browser can start the download.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
 export default function DietPlanDetails() {
